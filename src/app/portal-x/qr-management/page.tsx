@@ -47,6 +47,7 @@ function CustomQRTab() {
     const [isGenerating, setIsGenerating] = useState(false);
     const [isExportingJpeg, setIsExportingJpeg] = useState(false);
     const [error, setError] = useState('');
+    const [designStyle, setDesignStyle] = useState<'dots' | 'squares'>('dots');
     const logoInputRef = useRef<HTMLInputElement>(null);
     const debouncedUrl = useDebounce(url, 600);
 
@@ -64,26 +65,26 @@ function CustomQRTab() {
         e.target.value = '';
     };
 
-    const generateQR = useCallback(async (targetUrl: string, color: string, logo: string | null, size = 800) => {
+    const generateQR = useCallback(async (targetUrl: string, color: string, logo: string | null, size = 800, style: 'dots' | 'squares' = 'dots') => {
         if (!targetUrl || !isValidUrl(targetUrl)) {
             setQrDataUrl(null);
             setError(targetUrl ? 'Please enter a valid URL (including https://)' : '');
             return null;
         }
         setError('');
-        return await createStyledQRCodeCanvas({ text: targetUrl, size, padding: Math.round(size * 0.067), logoUrl: logo ?? undefined, markerColor: color });
+        return await createStyledQRCodeCanvas({ text: targetUrl, size, padding: Math.round(size * 0.067), logoUrl: logo ?? undefined, markerColor: color, designStyle: style });
     }, []);
 
     useEffect(() => {
         let cancelled = false;
         setIsGenerating(true);
-        generateQR(debouncedUrl, markerColor, logoDataUrl, 800).then((canvas) => {
+        generateQR(debouncedUrl, markerColor, logoDataUrl, 800, designStyle).then((canvas) => {
             if (cancelled) return;
             if (canvas) setQrDataUrl(canvas.toDataURL('image/png'));
             setIsGenerating(false);
         });
         return () => { cancelled = true; };
-    }, [debouncedUrl, markerColor, logoDataUrl, generateQR]);
+    }, [debouncedUrl, markerColor, logoDataUrl, designStyle, generateQR]);
 
     const download = (dataUrl: string, ext: string) => {
         const safeName = (label.trim() || 'custom-qr').replace(/[^a-z0-9]/gi, '-').toLowerCase();
@@ -99,7 +100,7 @@ function CustomQRTab() {
         if (!url || !isValidUrl(url)) return;
         setIsExportingJpeg(true);
         try {
-            const hiRes = await generateQR(url, markerColor, logoDataUrl, 3000);
+            const hiRes = await generateQR(url, markerColor, logoDataUrl, 3000, designStyle);
             if (!hiRes) return;
             const canvas = document.createElement('canvas');
             canvas.width = hiRes.width; canvas.height = hiRes.height;
@@ -170,6 +171,35 @@ function CustomQRTab() {
                             ))}
                         </div>
                     </div>
+
+                    {/* QR Style Selector */}
+                    <div>
+                        <label className="label">QR Style</label>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            {(['dots', 'squares'] as const).map((style) => (
+                                <button
+                                    key={style}
+                                    onClick={() => setDesignStyle(style)}
+                                    style={{
+                                        flex: 1,
+                                        padding: '10px 0',
+                                        borderRadius: 8,
+                                        border: designStyle === style ? '2px solid #8b5cf6' : '2px solid #1e293b',
+                                        background: designStyle === style ? 'rgba(139,92,246,0.12)' : 'rgba(255,255,255,0.03)',
+                                        color: designStyle === style ? '#c4b5fd' : '#94a3b8',
+                                        fontWeight: 600,
+                                        fontSize: 13,
+                                        cursor: 'pointer',
+                                        textTransform: 'capitalize',
+                                        letterSpacing: '0.03em',
+                                        transition: 'all 0.15s',
+                                    }}
+                                >
+                                    {style === 'dots' ? '● Dots' : '■ Square'}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -186,8 +216,18 @@ function CustomQRTab() {
                         </div>
                     ) : qrDataUrl ? (
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, width: '100%' }}>
-                            <div style={{ background: 'white', padding: 12, borderRadius: 12 }}>
+                            <div style={{ background: 'white', padding: 12, borderRadius: 12, position: 'relative' }}>
                                 <img src={qrDataUrl} alt="QR" style={{ width: 200, height: 200 }} draggable={false} />
+                                {/* Style badge */}
+                                <div style={{
+                                    position: 'absolute', top: -10, right: -10,
+                                    background: designStyle === 'dots' ? '#7c3aed' : '#0d9488',
+                                    color: 'white', fontSize: 10, fontWeight: 700,
+                                    padding: '3px 8px', borderRadius: 20, letterSpacing: '0.05em',
+                                    textTransform: 'uppercase', boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                                }}>
+                                    {designStyle === 'dots' ? '● Dots' : '■ Square'}
+                                </div>
                             </div>
                             {label && <p style={{ fontSize: 14, fontWeight: 600 }}>{label}</p>}
                             <p style={{ fontSize: 12, color: '#94a3b8', wordBreak: 'break-all', textAlign: 'center', maxWidth: 300 }}>{url}</p>
@@ -198,6 +238,7 @@ function CustomQRTab() {
                                 </button>
                             </div>
                         </div>
+
                     ) : (
                         <div style={{ textAlign: 'center', color: '#64748b' }}>
                             <QrCode size={48} style={{ opacity: 0.2, margin: '0 auto 12px' }} />
