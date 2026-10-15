@@ -8,6 +8,7 @@ import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import api from '@/lib/api';
 import PetTagSetupWizard from '@/components/PetTagSetupWizard';
 import MultiLinkSetupWizard from '@/components/MultiLinkSetupWizard';
+import CardSetupWizard from '@/components/CardSetupWizard';
 import GooglePlaceSearch from '@/components/GooglePlaceSearch';
 import GoogleTranslateWidget from '@/components/GoogleTranslateWidget';
 
@@ -185,9 +186,14 @@ export function CategorySetupContent({ categorySlug }: { categorySlug: string })
 
     const isGoogleCategory = decodedSlug.toLowerCase().includes('google');
     const isMultiLink = decodedSlug?.toLowerCase() === 'all-in-one' || decodedSlug?.toLowerCase() === 'linktree' || decodedSlug?.toLowerCase() === 'links' || decodedSlug?.toLowerCase() === 'multi-link';
+    const isCard = decodedSlug?.toLowerCase() === 'card' || decodedSlug?.toLowerCase() === 'digital-card' || decodedSlug?.toLowerCase() === 'business-card' || decodedSlug?.toLowerCase() === 'profile-card';
 
     if (decodedSlug?.toLowerCase() === 'pet-tag' || decodedSlug?.toLowerCase() === 'pet') {
         return <PetTagSetupWizard token={token} />;
+    }
+
+    if (isCard) {
+        return <CardSetupWizard token={token} />;
     }
 
     if (isMultiLink) {

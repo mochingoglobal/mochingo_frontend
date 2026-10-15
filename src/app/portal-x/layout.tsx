@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard } from 'lucide-react';
+import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard, Contact } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -43,6 +43,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const navigation = [
         { name: 'QR Management', href: '/portal-x/qr-management', icon: QrCode },
+        { name: 'Digital Cards', href: '/portal-x/cards',         icon: Contact },
         { name: 'ID Cards',      href: '/portal-x/id-cards',      icon: CreditCard },
         { name: 'Customer Data', href: '/portal-x/data-entry',    icon: Database },
         { name: 'Analytics',     href: '/portal-x/analytics',     icon: Activity },

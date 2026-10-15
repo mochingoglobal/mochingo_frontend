@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, QrCode, Edit2, X, ScanLine, Link2, Search, Link as LinkIcon, Camera, MessageSquare, MapPin, Globe, ChevronDown, Star, CheckCircle2 } from 'lucide-react';
+import { Loader2, QrCode, Edit2, X, ScanLine, Link2, Search, Link as LinkIcon, Camera, MessageSquare, MapPin, Globe, ChevronDown, Star, CheckCircle2, User as UserIcon } from 'lucide-react';
 import type { AxiosError } from 'axios';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import api from '@/lib/api';
@@ -53,6 +53,7 @@ function useDebounce<T>(value: T, delay: number): T {
 function getDestinationIcon(url: string | undefined | null) {
     if (!url) return <LinkIcon size={20} />;
     const lowerUrl = url.toLowerCase();
+    if (lowerUrl.includes('/card/')) return <UserIcon size={20} />;
     if (lowerUrl.includes('instagram.com')) return <Camera size={20} />;
     if (lowerUrl.includes('wa.me') || lowerUrl.includes('whatsapp.com')) return <MessageSquare size={20} />;
     if (lowerUrl.includes('search.google.com') || lowerUrl.includes('g.page')) return <MapPin size={20} />;
@@ -63,6 +64,7 @@ function getDestinationIcon(url: string | undefined | null) {
 function getServiceName(url: string | undefined | null) {
     if (!url) return 'Unassigned';
     const lowerUrl = url.toLowerCase();
+    if (lowerUrl.includes('/card/')) return 'Digital Card';
     if (lowerUrl.includes('instagram.com')) return 'Instagram';
     if (lowerUrl.includes('wa.me') || lowerUrl.includes('whatsapp.com')) return 'WhatsApp';
     if (lowerUrl.includes('search.google.com') || lowerUrl.includes('g.page')) return 'Google';
@@ -540,6 +542,14 @@ export default function ProfileDashboard() {
                                             </button>
                                             <button 
                                                 onClick={() => {
+                                                    if (qr.manual_redirect_url?.includes('/card/')) {
+                                                        router.push(`/card?token=${qr.token}&edit=true`);
+                                                        return;
+                                                    }
+                                                    if (qr.manual_redirect_url?.includes('/pet/')) {
+                                                        router.push(`/pet-tag?token=${qr.token}`);
+                                                        return;
+                                                    }
                                                     setEditingId(qr.id);
                                                     setEditingType(qr.qr_type || 'single');
                                                     if (qr.qr_type === 'multi_link') {
@@ -619,7 +629,12 @@ export default function ProfileDashboard() {
                             </div>
                         ) : (
                             <div className="space-y-6">
-                                {isOwnQR && claimUrl?.includes('/pet/') ? (
+                                {isOwnQR && claimUrl?.includes('/card/') ? (
+                                    <div className="p-5 rounded-2xl bg-black/5 text-center">
+                                        <p className="text-sm font-bold">This is your Digital Card.</p>
+                                        <p className="text-xs opacity-70 mt-1 leading-relaxed">You can update your photo, contact details, social links, and role.</p>
+                                    </div>
+                                ) : isOwnQR && claimUrl?.includes('/pet/') ? (
                                     <div className="p-5 rounded-2xl bg-black/5 text-center">
                                         <p className="text-sm font-bold">This is your Pet Tag.</p>
                                         <p className="text-xs opacity-70 mt-1 leading-relaxed">You can update the pet's photo, medical records, and your contact information.</p>
@@ -676,7 +691,11 @@ export default function ProfileDashboard() {
                                     </div>
                                 )}
 
-                                {isOwnQR && claimUrl?.includes('/pet/') ? (
+                                {isOwnQR && claimUrl?.includes('/card/') ? (
+                                    <Link href={`/card?token=${scannedToken}&edit=true`} className="flex w-full h-14 bg-mochingo-rich-black text-mochingo-warm-oat rounded-xl font-bold text-[15px] items-center justify-center hover:opacity-90 transition-opacity active:scale-[0.98]">
+                                        Edit Digital Card
+                                    </Link>
+                                ) : isOwnQR && claimUrl?.includes('/pet/') ? (
                                     <Link href={`/pet-tag?token=${scannedToken}`} className="flex w-full h-14 bg-mochingo-rich-black text-mochingo-warm-oat rounded-xl font-bold text-[15px] items-center justify-center hover:opacity-90 transition-opacity active:scale-[0.98]">
                                         Edit Pet Profile
                                     </Link>
