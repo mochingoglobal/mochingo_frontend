@@ -26,6 +26,34 @@ import { IconInstagram } from '@/components/BrandIcons';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import api from '@/lib/api';
 
+// Compress image client-side to JPEG ≤ 800px, ~75% quality (keeps payload well under 500KB)
+const compressImageToBlob = (file: File, maxPx = 800, quality = 0.75): Promise<Blob> =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const ratio = Math.min(maxPx / img.width, maxPx / img.height, 1);
+                const w = Math.round(img.width * ratio);
+                const h = Math.round(img.height * ratio);
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d')!;
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob(
+                    (blob) => (blob ? resolve(blob) : reject(new Error('Compression failed'))),
+                    'image/jpeg',
+                    quality
+                );
+            };
+            img.onerror = reject;
+            img.src = ev.target!.result as string;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+
 interface CardSetupWizardProps {
     token: string | null;
 }
@@ -147,15 +175,20 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
         }
     };
 
-    const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
-            setPhotoFile(file);
+            // Show a quick preview from original first
             const reader = new FileReader();
-            reader.onloadend = () => {
-                setPhotoPreview(reader.result as string);
-            };
+            reader.onloadend = () => setPhotoPreview(reader.result as string);
             reader.readAsDataURL(file);
+            // Compress for upload
+            try {
+                const compressed = await compressImageToBlob(file);
+                setPhotoFile(new File([compressed], 'photo.jpg', { type: 'image/jpeg' }));
+            } catch {
+                setPhotoFile(file); // fallback to original
+            }
         }
     };
 
