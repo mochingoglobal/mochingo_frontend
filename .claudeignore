@@ -1,0 +1,42 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets — keep the template, ignore real env files
+.env
+.env.*
+!.env.example
+
+# Lockfile (large, rarely useful to read)
+package-lock.json
+
+# One-off helper scripts and generated CSS dump (not part of the app)
+fix-builder.mjs
+fix-builder2.mjs
+replace.js
+scratch/
+out.css
+
+# Binary assets (images/fonts) — Claude can't usefully read these
+public/**/*.png
+public/**/*.jpg
+public/**/*.jpeg
+public/**/*.ico
+public/**/*.webp
+public/**/*.gif
+
+# Logs and OS/editor noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Git internals
+.git/
