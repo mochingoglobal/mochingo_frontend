@@ -1,0 +1,604 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Check, Download, Link2, Loader2, Lock, QrCode, RotateCcw } from 'lucide-react';
+import FreeQrSignInDialog from '@/components/qr-generator/FreeQrSignInDialog';
+import { useConsumerAuthStore } from '@/store/consumerAuthStore';
+import { friendlyError, httpStatus, recordFreeQrGeneration } from '@/lib/freeQrApi';
+import {
+    DEFAULT_OPTIONS,
+    MARGIN_MAX,
+    MARGIN_MIN,
+    SIZE_MAX,
+    SIZE_MIN,
+    buildExportBlob,
+    checkUrl,
+    fileStem,
+    normalizeHex,
+    renderFreeQr,
+    scanWarning,
+    triggerDownload,
+    type ExportFormat,
+    type QrErrorLevel,
+    type QrPattern,
+} from '@/lib/freeQr';
+
+const PREVIEW_PX = 640;
+
+const PATTERNS: { value: QrPattern; label: string }[] = [
+    { value: 'square', label: 'Square' },
+    { value: 'dotted', label: 'Dotted' },
+    { value: 'rounded', label: 'Rounded' },
+];
+
+const ERROR_LEVELS: { value: QrErrorLevel; label: string; hint: string }[] = [
+    { value: 'L', label: 'L', hint: '7%' },
+    { value: 'M', label: 'M', hint: '15%' },
+    { value: 'Q', label: 'Q', hint: '25%' },
+    { value: 'H', label: 'H', hint: '30%' },
+];
+
+const PRESETS: { name: string; fg: string; bg: string }[] = [
+    { name: 'Classic', fg: '#000000', bg: '#FFFFFF' },
+    { name: 'Mochingo', fg: '#000000', bg: '#F2EDE7' },
+    { name: 'Charcoal', fg: '#2B2B2B', bg: '#F5F1EB' },
+    { name: 'Espresso', fg: '#3B2A20', bg: '#F5F1EB' },
+    { name: 'Midnight', fg: '#14213D', bg: '#FFFFFF' },
+    { name: 'Forest', fg: '#1B4332', bg: '#F1F5EE' },
+];
+
+const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
+    { value: 'png', label: 'PNG', ext: 'png' },
+    { value: 'jpeg', label: 'JPEG', ext: 'jpg' },
+    { value: 'pdf', label: 'PDF', ext: 'pdf' },
+];
+
+const sectionLabel = 'text-xs font-bold uppercase tracking-[0.16em] text-mochingo-rich-black/55';
+const card = 'rounded-3xl border border-mochingo-oat-line bg-white/55 p-6 md:p-8';
+
+function ColorField({
+    label,
+    value,
+    onChange,
+}: {
+    label: string;
+    value: string;
+    onChange: (hex: string) => void;
+}) {
+    // `draft` holds what the user is typing; null means "show the committed value".
+    const [draft, setDraft] = useState<string | null>(null);
+    const text = draft ?? value;
+    const valid = normalizeHex(text) !== null;
+
+    return (
+        <div>
+            <label className="mb-2 block text-sm font-semibold" htmlFor={`hex-${label}`}>
+                {label}
+            </label>
+            <div className="flex items-center gap-2">
+                <input
+                    type="color"
+                    aria-label={`${label} colour picker`}
+                    value={value.toLowerCase()}
+                    onChange={(e) => {
+                        setDraft(null);
+                        onChange(e.target.value.toUpperCase());
+                    }}
+                    className="h-11 w-12 shrink-0 cursor-pointer rounded-xl border border-mochingo-oat-line bg-white p-1"
+                />
+                <input
+                    id={`hex-${label}`}
+                    value={text}
+                    spellCheck={false}
+                    maxLength={7}
+                    onChange={(e) => {
+                        setDraft(e.target.value);
+                        const hex = normalizeHex(e.target.value);
+                        if (hex) onChange(hex);
+                    }}
+                    onBlur={() => setDraft(null)}
+                    aria-invalid={!valid}
+                    className={`h-11 w-full rounded-xl border bg-white px-3 font-mono text-sm uppercase outline-none transition-colors focus:border-mochingo-rich-black ${
+                        valid ? 'border-mochingo-oat-line' : 'border-red-400'
+                    }`}
+                />
+            </div>
+        </div>
+    );
+}
+
+export default function FreeQrGenerator() {
+    const [urlInput, setUrlInput] = useState('');
+    const [urlError, setUrlError] = useState<string | null>(null);
+    /** The exact string currently encoded in the QR. Null until the user presses Generate. */
+    const [encoded, setEncoded] = useState<string | null>(null);
+
+    const [pattern, setPattern] = useState<QrPattern>(DEFAULT_OPTIONS.pattern);
+    const [foreground, setForeground] = useState(DEFAULT_OPTIONS.foreground);
+    const [background, setBackground] = useState(DEFAULT_OPTIONS.background);
+    const [size, setSize] = useState(DEFAULT_OPTIONS.size);
+    const [errorLevel, setErrorLevel] = useState<QrErrorLevel>(DEFAULT_OPTIONS.errorLevel);
+    const [margin, setMargin] = useState(DEFAULT_OPTIONS.margin);
+
+    const [downloading, setDownloading] = useState<ExportFormat | null>(null);
+    const [downloadMessage, setDownloadMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    // Sign-in gate: a QR can only be generated by a signed-in (Google) user, and every generation is recorded.
+    const user = useConsumerAuthStore((s) => s.user);
+    const isAuthenticated = useConsumerAuthStore((s) => s.isAuthenticated);
+    const hydrated = useConsumerAuthStore((s) => s._hasHydrated);
+    const logout = useConsumerAuthStore((s) => s.logout);
+    const [showSignIn, setShowSignIn] = useState(false);
+    const [generating, setGenerating] = useState(false);
+    /** The validated URL waiting for the user to finish signing in. */
+    const pendingUrl = useRef<string | null>(null);
+
+    // Live preview: recomputed whenever the encoded text or any option changes.
+    const preview = useMemo<{ canvas: HTMLCanvasElement } | { error: string } | null>(() => {
+        if (!encoded) return null;
+        try {
+            return {
+                canvas: renderFreeQr({
+                    text: encoded,
+                    pattern,
+                    foreground,
+                    background,
+                    size: PREVIEW_PX,
+                    errorLevel,
+                    margin,
+                }),
+            };
+        } catch (err) {
+            return {
+                error:
+                    errorLevel !== 'L'
+                        ? 'This link is too long for the selected error-correction level. Choose a lower level (L or M) or use a shorter link.'
+                        : (err as Error).message || 'Could not generate a QR code for this link.',
+            };
+        }
+    }, [encoded, pattern, foreground, background, errorLevel, margin]);
+    const renderError = preview && 'error' in preview ? preview.error : null;
+
+    // Paint the result onto the visible canvas.
+    useEffect(() => {
+        const target = canvasRef.current;
+        if (!target) return;
+        if (preview && 'canvas' in preview) {
+            target.width = preview.canvas.width;
+            target.height = preview.canvas.height;
+            target.getContext('2d')?.drawImage(preview.canvas, 0, 0);
+        } else {
+            target.getContext('2d')?.clearRect(0, 0, target.width, target.height);
+        }
+    }, [preview]);
+
+    /**
+     * Records the generation on the server (URL, time, options) and only then shows the QR.
+     * Requires a signed-in user; signed-out users are sent through the Google sign-in first.
+     */
+    const runGeneration = async (value: string) => {
+        const token = useConsumerAuthStore.getState().token;
+        if (!token) {
+            pendingUrl.current = value;
+            setShowSignIn(true);
+            return;
+        }
+        setGenerating(true);
+        setUrlError(null);
+        try {
+            await recordFreeQrGeneration(token, {
+                url: value,
+                pattern,
+                foreground,
+                background,
+                error_level: errorLevel,
+                size,
+                margin,
+            });
+            setEncoded(value);
+        } catch (err) {
+            if (httpStatus(err) === 401) {
+                // Session expired or token invalid: ask the user to sign in again, then retry.
+                logout();
+                pendingUrl.current = value;
+                setShowSignIn(true);
+            } else {
+                setUrlError(friendlyError(err, 'Something went wrong while generating your QR. Please try again.'));
+            }
+        } finally {
+            setGenerating(false);
+        }
+    };
+
+    const handleGenerate = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (generating || !hydrated) return;
+        setDownloadMessage(null);
+        const result = checkUrl(urlInput);
+        if (!result.ok) {
+            setUrlError(result.error);
+            return;
+        }
+        setUrlError(null);
+        void runGeneration(result.value);
+    };
+
+    const handleSignedIn = () => {
+        setShowSignIn(false);
+        const pending = pendingUrl.current;
+        pendingUrl.current = null;
+        if (pending) void runGeneration(pending);
+    };
+
+    const handleSignInClosed = () => {
+        pendingUrl.current = null;
+        setShowSignIn(false);
+    };
+
+    const handleSignOut = () => {
+        logout();
+        setEncoded(null);
+        setDownloadMessage(null);
+    };
+
+    const handleReset = () => {
+        setPattern(DEFAULT_OPTIONS.pattern);
+        setForeground(DEFAULT_OPTIONS.foreground);
+        setBackground(DEFAULT_OPTIONS.background);
+        setSize(DEFAULT_OPTIONS.size);
+        setErrorLevel(DEFAULT_OPTIONS.errorLevel);
+        setMargin(DEFAULT_OPTIONS.margin);
+    };
+
+    const handleDownload = async (format: ExportFormat) => {
+        if (!encoded || renderError) return;
+        setDownloading(format);
+        setDownloadMessage(null);
+        try {
+            const canvas = renderFreeQr({ text: encoded, pattern, foreground, background, size, errorLevel, margin });
+            const blob = await buildExportBlob(canvas, format, encoded);
+            const ext = FORMATS.find((f) => f.value === format)!.ext;
+            triggerDownload(blob, `${fileStem(encoded)}.${ext}`);
+            setDownloadMessage({ kind: 'ok', text: `${format.toUpperCase()} downloaded.` });
+        } catch (err) {
+            setDownloadMessage({ kind: 'error', text: (err as Error).message || 'Download failed. Please try again.' });
+        } finally {
+            setDownloading(null);
+        }
+    };
+
+    const colourWarning = scanWarning(foreground, background);
+    const currentCheck = checkUrl(urlInput);
+    const pendingChange = encoded !== null && currentCheck.ok && currentCheck.value !== encoded;
+    const canDownload = encoded !== null && !renderError;
+
+    return (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_430px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+            {/* ── 1. URL input ───────────────────────────────────────── */}
+            <form onSubmit={handleGenerate} className={`${card} lg:col-start-1 lg:row-start-1`} noValidate>
+                <label htmlFor="qr-url" className="mb-3 block text-lg font-bold tracking-tight">
+                    Where should your QR code go?
+                </label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="relative flex-1">
+                        <Link2
+                            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-mochingo-rich-black/40"
+                            aria-hidden
+                        />
+                        <input
+                            id="qr-url"
+                            type="text"
+                            inputMode="url"
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={urlInput}
+                            onChange={(e) => {
+                                setUrlInput(e.target.value);
+                                if (urlError) setUrlError(null);
+                            }}
+                            placeholder="Paste your website or destination URL here..."
+                            aria-invalid={!!urlError}
+                            aria-describedby={urlError ? 'qr-url-error' : undefined}
+                            className={`h-14 w-full rounded-full border bg-white pl-12 pr-4 text-sm outline-none sm:pr-5 sm:text-base transition-colors placeholder:text-mochingo-rich-black/35 focus:border-mochingo-rich-black ${
+                                urlError ? 'border-red-400' : 'border-mochingo-oat-line'
+                            }`}
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        disabled={generating || !hydrated}
+                        className="inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-mochingo-rich-black px-8 text-sm font-bold tracking-wide text-mochingo-warm-oat transition-all hover:bg-mochingo-rich-black/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        {generating ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <QrCode size={18} aria-hidden />}
+                        {generating ? 'Generating…' : encoded ? 'Update QR' : 'Generate QR'}
+                    </button>
+                </div>
+                <div aria-live="polite" className="min-h-5">
+                    {urlError && (
+                        <p id="qr-url-error" role="alert" className="mt-3 flex items-start gap-2 text-sm font-medium text-red-600">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                            {urlError}
+                        </p>
+                    )}
+                    {!urlError && pendingChange && (
+                        <p className="mt-3 text-sm text-mochingo-rich-black/60">
+                            The link has changed — press <strong>Update QR</strong> to refresh the code.
+                        </p>
+                    )}
+                </div>
+                <div className="mt-2 space-y-2 text-sm text-mochingo-rich-black/55">
+                    {hydrated && isAuthenticated && user ? (
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>
+                                Signed in as <strong className="font-semibold text-mochingo-rich-black/80">{user.name || user.email}</strong>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleSignOut}
+                                className="font-semibold underline underline-offset-4 hover:text-mochingo-rich-black"
+                            >
+                                Sign out
+                            </button>
+                        </p>
+                    ) : (
+                        <p className="flex items-start gap-2">
+                            <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                            Free to use. You&apos;ll sign in with Google when you generate.
+                        </p>
+                    )}
+                    <p>
+                        Static QR code: it encodes your link directly and never expires. We keep a record of the links
+                        you generate.
+                    </p>
+                </div>
+            </form>
+
+            {/* ── 3. Preview + downloads ─────────────────────────────── */}
+            <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+                <div className={`${card} lg:sticky lg:top-28`}>
+                    <div className="mb-5 flex items-center justify-between">
+                        <h2 className={sectionLabel}>Preview</h2>
+                        {encoded && (
+                            <span className="rounded-full bg-mochingo-rich-black/5 px-3 py-1 text-xs font-semibold">
+                                Updates live
+                            </span>
+                        )}
+                    </div>
+
+                    <div
+                        className="relative mx-auto aspect-square w-full max-w-[360px] overflow-hidden rounded-2xl border border-mochingo-oat-line"
+                        style={{ background: encoded ? background : undefined }}
+                    >
+                        {/* Canvas stays mounted so the ref is always available for the live preview effect. */}
+                        <canvas
+                            ref={canvasRef}
+                            aria-label={encoded ? `QR code for ${encoded}` : undefined}
+                            role="img"
+                            className={`h-full w-full transition-opacity duration-300 ${encoded && !renderError ? 'opacity-100' : 'opacity-0'}`}
+                        />
+                        {(!encoded || renderError) && (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-mochingo-warm-oat/60 p-8 text-center">
+                                {renderError ? (
+                                    <>
+                                        <AlertCircle className="h-8 w-8 text-red-500" aria-hidden />
+                                        <p className="text-sm font-medium text-red-600">{renderError}</p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <QrCode className="h-10 w-10 text-mochingo-rich-black/25" aria-hidden />
+                                        <p className="text-sm font-medium text-mochingo-rich-black/55">
+                                            Your QR code will appear here
+                                        </p>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {encoded && (
+                        <p className="mt-4 break-all text-center text-xs text-mochingo-rich-black/55">
+                            <span className="font-semibold text-mochingo-rich-black/75">Encodes:</span> {encoded}
+                        </p>
+                    )}
+
+                    <div className="mt-6">
+                        <p className={`${sectionLabel} mb-3`}>Download</p>
+                        <div className="grid grid-cols-3 gap-2">
+                            {FORMATS.map((f) => (
+                                <button
+                                    key={f.value}
+                                    type="button"
+                                    disabled={!canDownload || downloading !== null}
+                                    onClick={() => handleDownload(f.value)}
+                                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-mochingo-rich-black text-sm font-bold text-mochingo-warm-oat transition-colors hover:bg-mochingo-rich-black/85 disabled:cursor-not-allowed disabled:opacity-35"
+                                >
+                                    {downloading === f.value ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                                    ) : (
+                                        <Download className="h-4 w-4" aria-hidden />
+                                    )}
+                                    {f.label}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="mt-3 text-xs text-mochingo-rich-black/50">
+                            Exports at {size} px wide (nearest whole-module size). PDF is an A4 page with the QR code
+                            centred.
+                        </p>
+                        <div aria-live="polite" className="min-h-5">
+                            {downloadMessage && (
+                                <p
+                                    className={`mt-2 flex items-center gap-2 text-sm font-medium ${
+                                        downloadMessage.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                                    }`}
+                                >
+                                    {downloadMessage.kind === 'ok' ? (
+                                        <Check className="h-4 w-4" aria-hidden />
+                                    ) : (
+                                        <AlertCircle className="h-4 w-4" aria-hidden />
+                                    )}
+                                    {downloadMessage.text}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* ── 2. Customisation ───────────────────────────────────── */}
+            <div className={`${card} lg:col-start-1 lg:row-start-2`}>
+                <div className="mb-7 flex items-center justify-between">
+                    <h2 className="text-lg font-bold tracking-tight">Customise</h2>
+                    <button
+                        type="button"
+                        onClick={handleReset}
+                        className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-mochingo-rich-black/65 transition-colors hover:bg-mochingo-rich-black/5 hover:text-mochingo-rich-black"
+                    >
+                        <RotateCcw size={14} aria-hidden /> Reset
+                    </button>
+                </div>
+
+                <div className="space-y-8">
+                    {/* Pattern */}
+                    <fieldset>
+                        <legend className={`${sectionLabel} mb-3`}>Pattern</legend>
+                        <div className="grid grid-cols-3 gap-2">
+                            {PATTERNS.map((p) => (
+                                <label key={p.value} className="cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        name="pattern"
+                                        value={p.value}
+                                        checked={pattern === p.value}
+                                        onChange={() => setPattern(p.value)}
+                                        className="peer sr-only"
+                                    />
+                                    <span className="flex h-12 items-center justify-center rounded-full border border-mochingo-oat-line bg-white text-sm font-semibold transition-colors peer-checked:border-mochingo-rich-black peer-checked:bg-mochingo-rich-black peer-checked:text-mochingo-warm-oat peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                                        {p.label}
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
+
+                    {/* Colours */}
+                    <fieldset>
+                        <legend className={`${sectionLabel} mb-3`}>Colours</legend>
+                        <div className="mb-4 flex flex-wrap gap-2">
+                            {PRESETS.map((p) => {
+                                const active = p.fg === foreground.toUpperCase() && p.bg === background.toUpperCase();
+                                return (
+                                    <button
+                                        key={p.name}
+                                        type="button"
+                                        onClick={() => {
+                                            setForeground(p.fg);
+                                            setBackground(p.bg);
+                                        }}
+                                        aria-pressed={active}
+                                        className={`inline-flex items-center gap-2 rounded-full border bg-white py-1.5 pl-1.5 pr-4 text-sm font-semibold transition-colors ${
+                                            active ? 'border-mochingo-rich-black' : 'border-mochingo-oat-line hover:border-mochingo-rich-black/50'
+                                        }`}
+                                    >
+                                        <span
+                                            className="flex h-7 w-7 items-center justify-center rounded-full border border-black/10"
+                                            style={{ background: p.bg }}
+                                            aria-hidden
+                                        >
+                                            <span className="h-3.5 w-3.5 rounded-full" style={{ background: p.fg }} />
+                                        </span>
+                                        {p.name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <ColorField label="Foreground" value={foreground} onChange={setForeground} />
+                            <ColorField label="Background" value={background} onChange={setBackground} />
+                        </div>
+                        {colourWarning && (
+                            <p role="status" className="mt-3 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                                {colourWarning}
+                            </p>
+                        )}
+                    </fieldset>
+
+                    {/* Size / margin / EC */}
+                    <div className="grid gap-8 sm:grid-cols-2">
+                        <div>
+                            <div className="mb-3 flex items-baseline justify-between">
+                                <label htmlFor="qr-size" className={sectionLabel}>
+                                    Size
+                                </label>
+                                <span className="text-sm font-semibold tabular-nums">{size} px</span>
+                            </div>
+                            <input
+                                id="qr-size"
+                                type="range"
+                                min={SIZE_MIN}
+                                max={SIZE_MAX}
+                                step={64}
+                                value={size}
+                                onChange={(e) => setSize(Number(e.target.value))}
+                                className="w-full accent-black"
+                            />
+                        </div>
+                        <div>
+                            <div className="mb-3 flex items-baseline justify-between">
+                                <label htmlFor="qr-margin" className={sectionLabel}>
+                                    Margin
+                                </label>
+                                <span className="text-sm font-semibold tabular-nums">{margin} modules</span>
+                            </div>
+                            <input
+                                id="qr-margin"
+                                type="range"
+                                min={MARGIN_MIN}
+                                max={MARGIN_MAX}
+                                step={1}
+                                value={margin}
+                                onChange={(e) => setMargin(Number(e.target.value))}
+                                className="w-full accent-black"
+                            />
+                            {margin < 2 && (
+                                <p className="mt-2 text-xs text-amber-800">
+                                    A very small margin can stop some scanners from reading the code. 4 is recommended.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    <fieldset>
+                        <legend className={`${sectionLabel} mb-3`}>Error correction</legend>
+                        <div className="grid grid-cols-4 gap-2">
+                            {ERROR_LEVELS.map((l) => (
+                                <label key={l.value} className="cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        name="error-level"
+                                        value={l.value}
+                                        checked={errorLevel === l.value}
+                                        onChange={() => setErrorLevel(l.value)}
+                                        className="peer sr-only"
+                                    />
+                                    <span className="flex h-14 flex-col items-center justify-center rounded-2xl border border-mochingo-oat-line bg-white transition-colors peer-checked:border-mochingo-rich-black peer-checked:bg-mochingo-rich-black peer-checked:text-mochingo-warm-oat peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                                        <span className="text-sm font-bold leading-none">{l.label}</span>
+                                        <span className="mt-1 text-[11px] leading-none opacity-65">{l.hint}</span>
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                        <p className="mt-3 text-xs text-mochingo-rich-black/50">
+                            Higher levels can be read even if the code is slightly damaged, but make the pattern denser.
+                        </p>
+                    </fieldset>
+                </div>
+            </div>
+
+            <FreeQrSignInDialog open={showSignIn} onClose={handleSignInClosed} onSignedIn={handleSignedIn} />
+        </div>
+    );
+}
