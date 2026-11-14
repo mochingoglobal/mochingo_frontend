@@ -1,95 +1,37 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Briefcase, Clock, Nfc, QrCode, Sparkles, SmartphoneNfc } from 'lucide-react';
+import { ArrowRight, Clock, CreditCard, Nfc, Palette, QrCode, ScanLine } from 'lucide-react';
 import SiteHeader from '@/components/site/SiteHeader';
 import SiteFooter from '@/components/site/SiteFooter';
 import HeroBackground from '@/components/site/HeroBackground';
 import ScrollLink from '@/components/site/ScrollLink';
+import StaticQr, { buildQrMatrix } from '@/components/site/StaticQr';
 
-const BENEFITS = [
-    { icon: Sparkles, title: 'Premium Quality', text: 'Thoughtfully crafted products built to last.' },
-    { icon: SmartphoneNfc, title: 'Easy to Use', text: 'Simple ways to connect, share and interact.' },
-    { icon: Briefcase, title: 'Designed for Business', text: 'Smart solutions that make business interactions easier.' },
+// What the page's own QR code opens: the free generator on the live site.
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.mochingo.com').replace(/\/+$/, '');
+const GENERATOR_QR = buildQrMatrix(`${APP_URL}/qr-generator`);
+
+const QUALITIES = [
+    { title: 'Built to last', text: 'Thoughtfully crafted products that keep working.' },
+    { title: 'Simple to use', text: 'One tap or scan to connect, share and interact.' },
+    { title: 'Made for business', text: 'Solutions that make everyday customer moments easier.' },
 ];
 
-type Product = {
-    name: string;
-    text: string;
-    href: string;
-    /** Local image, or null to draw the NFC card illustration. */
-    image: string | null;
-    alt: string;
-    /** Tailwind classes controlling the card's grid span on large screens. */
-    span: string;
-    ratio: string;
-    position?: string;
-};
-
-// Explore links point at existing sections of this page: there are no per-product pages yet.
-const PRODUCTS: Product[] = [
-    {
-        name: 'NFC Business Cards',
-        text: 'Share your details with a single tap. Your business card, made smarter.',
-        href: '#about',
-        image: null,
-        alt: '',
-        span: 'lg:col-span-3',
-        ratio: 'aspect-[5/4]',
-    },
-    {
-        name: 'Smart QR Products',
-        text: 'Scan-ready products that take customers straight to your page, review link or profile.',
-        href: '#qr-solutions',
-        image: '/images/products/product-3.png',
-        alt: 'Mochingo Review Us QR card on a wooden stand',
-        span: 'lg:col-span-3',
-        ratio: 'aspect-[5/4]',
-        position: 'object-[50%_35%]',
-    },
-    {
-        name: 'Custom NFC Cards',
-        text: 'Tap or scan. Branded cards for reviews, social profiles and more.',
-        href: '#about',
-        image: '/images/products/product-1.png',
-        alt: 'Mochingo NFC and QR Google review card on a wooden stand',
-        span: 'lg:col-span-2',
-        ratio: 'aspect-[3/4]',
-    },
-    {
-        name: 'QR Display Stands',
-        text: 'Counter-ready stands that make it effortless for customers to reach you.',
-        href: '#qr-solutions',
-        image: '/images/products/product-5.png',
-        alt: 'Mochingo WhatsApp QR display stand',
-        span: 'lg:col-span-2',
-        ratio: 'aspect-[3/4]',
-    },
-    {
-        name: 'Custom Stickers and Branding',
-        text: 'Your brand, your colours — designed around the way your business works.',
-        href: '#about',
-        image: '/images/products/product-2.jpg',
-        alt: 'Mochingo custom branded Google and Instagram QR card',
-        span: 'lg:col-span-2',
-        ratio: 'aspect-[3/4]',
-    },
+const MAKES = [
+    { name: 'NFC business cards', text: 'Share your details with a single tap.', icon: Nfc },
+    { name: 'Smart QR products', text: 'Scan to reach your review page, profile or chat.', icon: QrCode },
+    { name: 'Custom NFC cards', text: 'Branded cards that open the page you choose.', icon: CreditCard },
+    { name: 'QR display stands', text: 'Counter-ready stands that put your QR in front of customers.', icon: ScanLine },
+    { name: 'Custom stickers and branding', text: 'Your look on everything customers touch.', icon: Palette },
 ];
 
-function NfcCardIllustration() {
-    return (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#E4DCD1] to-[#D8D1C8]">
-            <div className="relative aspect-[1.586] w-[62%] rotate-[-4deg] rounded-2xl bg-mochingo-rich-black p-5 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:rotate-[-1deg] group-hover:scale-[1.03]">
-                <div className="relative h-8 w-8">
-                    <Image src="/images/brand/mochingo-monogram-white.svg" alt="" fill className="object-contain" />
-                </div>
-                <Nfc className="absolute right-5 top-5 h-6 w-6 text-mochingo-warm-oat/70" aria-hidden />
-                <span className="absolute bottom-5 left-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-mochingo-warm-oat/60">
-                    Tap to connect
-                </span>
-            </div>
-        </div>
-    );
-}
+const STEPS = [
+    { title: 'Pick what you need', text: 'Choose NFC cards, QR display stands or custom branded products.' },
+    { title: 'Set up your link', text: 'Point it at your Google review page, Instagram, WhatsApp or a digital card.' },
+    { title: 'Customers tap or scan', text: 'They land straight on the page you chose. No app to install.' },
+];
+
+const buttonBase =
+    'group inline-flex h-14 items-center justify-center gap-3 rounded-full px-8 text-sm font-bold tracking-wide transition-all active:scale-[0.98]';
 
 export default function Home() {
     return (
@@ -101,240 +43,217 @@ export default function Home() {
                 {/* Pulled up behind the transparent header (-mt = header height) so the pattern runs edge to edge. */}
                 <section className="relative isolate -mt-16 overflow-hidden md:-mt-20">
                     <HeroBackground />
-                    <div className="mx-auto max-w-7xl px-5 pb-16 pt-28 sm:px-8 sm:pb-24 sm:pt-36 lg:px-12 lg:pb-32 lg:pt-44">
-                        <div className="max-w-3xl">
-                            <p className="mg-fade-up inline-flex items-center gap-2 rounded-full border border-mochingo-rich-black/10 bg-white/55 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-mochingo-rich-black/70 backdrop-blur">
-                                <span className="h-1.5 w-1.5 rounded-full bg-mochingo-rich-black" aria-hidden />
-                                Smart Connections
-                            </p>
+                    <div className="mx-auto max-w-7xl px-5 pb-10 pt-28 sm:px-8 sm:pb-14 sm:pt-36 lg:px-12 lg:pb-16 lg:pt-44">
+                        <div className="max-w-4xl">
                             <h1
-                                className="mg-fade-up mt-6 font-black leading-[0.98] tracking-tighter"
-                                style={{ fontSize: 'clamp(40px, 11.5vw, 88px)', animationDelay: '80ms' }}
+                                className="mg-fade-up font-black leading-[0.94] tracking-tighter"
+                                style={{ fontSize: 'clamp(44px, 12.5vw, 112px)' }}
                             >
-                                <span className="block">Smart Products.</span>
-                                <span className="block text-mochingo-rich-black/50">Smarter Connections.</span>
+                                Smart products.
+                                <br />
+                                Smarter connections.
                             </h1>
                             <p
-                                className="mg-fade-up mt-6 max-w-xl text-base font-medium leading-relaxed text-mochingo-rich-black/70 sm:text-lg"
-                                style={{ animationDelay: '160ms' }}
+                                className="mg-fade-up mt-7 max-w-xl text-base font-medium leading-relaxed text-mochingo-rich-black/70 sm:text-lg"
+                                style={{ animationDelay: '120ms' }}
                             >
-                                Discover thoughtfully crafted NFC and QR solutions that connect your business with the
-                                digital world. Designed with precision, built for everyday impact.
+                                NFC and QR products that connect your business with the digital world. Designed with
+                                precision, built for everyday impact.
                             </p>
                             <div
-                                className="mg-fade-up mt-9 flex flex-col gap-3 sm:flex-row sm:items-center"
-                                style={{ animationDelay: '240ms' }}
+                                className="mg-fade-up mt-9 flex flex-col gap-3 sm:flex-row"
+                                style={{ animationDelay: '200ms' }}
                             >
                                 <ScrollLink
                                     targetId="products"
-                                    className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-mochingo-rich-black px-8 text-sm font-bold tracking-wide text-mochingo-warm-oat shadow-[0_14px_30px_-14px_rgba(0,0,0,0.6)] transition-all hover:bg-mochingo-rich-black/90 active:scale-[0.98] sm:w-auto"
+                                    className={`${buttonBase} w-full bg-mochingo-rich-black text-mochingo-warm-oat shadow-[0_14px_30px_-14px_rgba(0,0,0,0.6)] hover:bg-mochingo-rich-black/90 sm:w-auto`}
                                 >
-                                    Explore Products
+                                    See what we make
                                     <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                                 </ScrollLink>
                                 <Link
                                     href="/qr-generator"
-                                    className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-full border border-mochingo-rich-black/25 bg-white/40 px-8 text-sm font-bold tracking-wide backdrop-blur transition-all hover:border-mochingo-rich-black hover:bg-mochingo-rich-black hover:text-mochingo-warm-oat active:scale-[0.98] sm:w-auto"
+                                    className={`${buttonBase} w-full border border-mochingo-rich-black/25 bg-white/40 backdrop-blur hover:border-mochingo-rich-black hover:bg-mochingo-rich-black hover:text-mochingo-warm-oat sm:w-auto`}
                                 >
                                     <QrCode size={16} />
-                                    Create Free QR
+                                    Create a free QR
                                 </Link>
                             </div>
-                            <ul
-                                className="mg-fade-up mt-10 flex flex-wrap gap-2 text-xs font-semibold text-mochingo-rich-black/65"
-                                style={{ animationDelay: '320ms' }}
-                                aria-label="What we make"
-                            >
-                                {['NFC Cards', 'Smart QR', 'Custom Branding', 'Free QR Generator'].map((t) => (
-                                    <li key={t} className="rounded-full border border-mochingo-rich-black/10 bg-white/45 px-3.5 py-1.5 backdrop-blur">
-                                        {t}
-                                    </li>
-                                ))}
-                            </ul>
                         </div>
-                    </div>
-                </section>
 
-                {/* ── Brand benefits ───────────────────────────────────── */}
-                <section className="relative z-10 border-y border-mochingo-oat-line bg-mochingo-warm-oat">
-                    <div className="mx-auto grid max-w-7xl gap-6 px-6 py-8 md:grid-cols-3 md:gap-10 md:px-12">
-                        {BENEFITS.map(({ icon: Icon, title, text }) => (
-                            <div key={title} className="flex items-start gap-4">
-                                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-mochingo-rich-black/55" aria-hidden />
-                                <div>
-                                    <p className="text-sm font-bold">{title}</p>
-                                    <p className="mt-1 text-sm text-mochingo-rich-black/60">{text}</p>
+                        {/* Three quiet claims, set as plain columns separated by hairlines */}
+                        <dl className="mt-16 grid gap-0 border-t border-mochingo-rich-black/15 sm:mt-24 sm:grid-cols-3">
+                            {QUALITIES.map((q, i) => (
+                                <div
+                                    key={q.title}
+                                    className={`py-5 sm:py-6 ${i > 0 ? 'border-t border-mochingo-rich-black/10 sm:border-l sm:border-t-0 sm:pl-8' : ''} ${i < 2 ? 'sm:pr-8' : ''}`}
+                                >
+                                    <dt className="text-base font-bold">{q.title}</dt>
+                                    <dd className="mt-1 max-w-[30ch] text-sm leading-relaxed text-mochingo-rich-black/60">{q.text}</dd>
                                 </div>
-                            </div>
-                        ))}
+                            ))}
+                        </dl>
                     </div>
                 </section>
 
-                {/* ── Products ─────────────────────────────────────────── */}
-                <section id="products" className="scroll-mt-20 px-6 py-24 md:px-12 md:py-32">
+                {/* ── What we make: a typographic index, no product cards ── */}
+                <section id="products" className="scroll-mt-20 px-5 py-20 sm:px-8 sm:py-28 lg:px-12 lg:py-32">
                     <div className="mx-auto max-w-7xl">
-                        <div className="mb-14 grid gap-6 md:grid-cols-[1.2fr_1fr] md:items-end">
-                            <div>
-                                <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-mochingo-rich-black/50">
-                                    Our Products
-                                </p>
-                                <h2 className="text-4xl font-black leading-[1.02] tracking-tighter md:text-6xl">
-                                    Solutions Made for
-                                    <br />
-                                    Smarter Connections.
-                                </h2>
-                            </div>
+                        <div className="mb-12 grid gap-5 md:mb-16 md:grid-cols-[1.2fr_1fr] md:items-end">
+                            <h2 className="text-4xl font-black leading-[1] tracking-tighter sm:text-5xl md:text-6xl">
+                                What we make
+                            </h2>
                             <p className="max-w-md text-base leading-relaxed text-mochingo-rich-black/65 md:justify-self-end md:text-lg">
-                                Explore our collection of smart products designed to make everyday business interactions
-                                simpler.
+                                Smart products that make everyday business interactions simpler.
                             </p>
                         </div>
 
-                        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-6">
-                            {PRODUCTS.map((p) => (
-                                <article key={p.name} className={`group flex flex-col ${p.span}`}>
-                                    <Link
-                                        href={p.href}
-                                        className={`relative block overflow-hidden rounded-3xl bg-[#E4DCD1] ${p.ratio}`}
-                                        aria-label={`Explore ${p.name}`}
+                        <ul className="border-b border-mochingo-rich-black/15">
+                            {MAKES.map(({ name, text, icon: Icon }) => (
+                                <li
+                                    key={name}
+                                    className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 border-t border-mochingo-rich-black/15 py-6 md:grid-cols-[1.3fr_1fr_auto] md:gap-x-10 md:py-9"
+                                >
+                                    <h3 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-5xl">{name}</h3>
+                                    <span
+                                        aria-hidden
+                                        className="flex h-12 w-12 items-center justify-center rounded-full border border-mochingo-rich-black/20 transition-colors duration-300 group-hover:border-mochingo-rich-black group-hover:bg-mochingo-rich-black group-hover:text-mochingo-warm-oat md:order-3 md:h-14 md:w-14"
                                     >
-                                        {p.image ? (
-                                            <Image
-                                                src={p.image}
-                                                alt={p.alt}
-                                                fill
-                                                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                                                className={`object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${p.position ?? ''}`}
-                                            />
-                                        ) : (
-                                            <NfcCardIllustration />
-                                        )}
-                                    </Link>
-                                    <div className="mt-5 flex items-start justify-between gap-4">
-                                        <div>
-                                            <h3 className="text-xl font-bold tracking-tight">{p.name}</h3>
-                                            <p className="mt-2 max-w-sm text-sm leading-relaxed text-mochingo-rich-black/60">
-                                                {p.text}
-                                            </p>
-                                        </div>
-                                        <Link
-                                            href={p.href}
-                                            className="mt-1 inline-flex shrink-0 items-center gap-1 text-sm font-bold underline-offset-4 hover:underline"
-                                        >
-                                            Explore <ArrowUpRight size={15} />
-                                        </Link>
-                                    </div>
-                                </article>
+                                        <Icon size={20} />
+                                    </span>
+                                    <p className="col-span-2 max-w-md text-sm leading-relaxed text-mochingo-rich-black/60 sm:text-base md:order-2 md:col-span-1">
+                                        {text}
+                                    </p>
+                                </li>
                             ))}
-                        </div>
+                        </ul>
+                    </div>
+                </section>
+
+                {/* ── How it works: a real sequence, so it is numbered ───── */}
+                <section className="border-t border-mochingo-rich-black/10 px-5 py-20 sm:px-8 sm:py-24 lg:px-12">
+                    <div className="mx-auto max-w-7xl">
+                        <h2 className="mb-12 max-w-xl text-3xl font-black leading-[1.05] tracking-tighter sm:text-4xl md:text-5xl">
+                            From first tap to your page in three steps
+                        </h2>
+                        <ol className="grid gap-10 md:grid-cols-3 md:gap-10">
+                            {STEPS.map((s, i) => (
+                                <li key={s.title} className="border-t-2 border-mochingo-rich-black pt-5">
+                                    <span className="text-5xl font-black leading-none tracking-tighter text-mochingo-rich-black/20 tabular-nums">{i + 1}</span>
+                                    <h3 className="mt-4 text-xl font-bold tracking-tight">{s.title}</h3>
+                                    <p className="mt-2 max-w-[34ch] text-sm leading-relaxed text-mochingo-rich-black/65 sm:text-base">{s.text}</p>
+                                </li>
+                            ))}
+                        </ol>
                     </div>
                 </section>
 
                 {/* ── QR solutions ─────────────────────────────────────── */}
-                <section
-                    id="qr-solutions"
-                    className="scroll-mt-20 bg-mochingo-rich-black px-6 py-24 text-mochingo-warm-oat md:px-12 md:py-32"
-                >
+                <section id="qr-solutions" className="scroll-mt-20 bg-mochingo-rich-black px-5 py-20 text-mochingo-warm-oat sm:px-8 sm:py-28 lg:px-12">
                     <div className="mx-auto max-w-7xl">
-                        <div className="mb-14 max-w-2xl">
-                            <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-mochingo-warm-oat/50">
-                                QR Solutions
-                            </p>
-                            <h2 className="text-4xl font-black leading-[1.02] tracking-tighter md:text-6xl">
-                                Two ways to put a QR code to work.
-                            </h2>
-                        </div>
+                        <h2 className="mb-12 max-w-2xl text-4xl font-black leading-[1] tracking-tighter sm:text-5xl md:mb-16 md:text-6xl">
+                            Two ways to put a QR code to work
+                        </h2>
 
-                        <div className="grid gap-6 lg:grid-cols-2">
-                            {/* Option A — available now */}
-                            <div className="flex flex-col rounded-3xl bg-mochingo-warm-oat p-8 text-mochingo-rich-black md:p-10">
-                                <span className="mb-8 inline-flex w-fit items-center gap-2 rounded-full bg-mochingo-rich-black px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-mochingo-warm-oat">
+                        <div className="grid gap-5 lg:grid-cols-2">
+                            {/* Free generator — available now */}
+                            <article className="flex flex-col rounded-[28px] bg-mochingo-warm-oat p-7 text-mochingo-rich-black sm:p-10">
+                                <p className="inline-flex w-fit items-center gap-2 rounded-full bg-mochingo-rich-black px-3.5 py-1.5 text-xs font-bold text-mochingo-warm-oat">
                                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
                                     Available now
-                                </span>
-                                <h3 className="text-3xl font-black tracking-tight md:text-4xl">Create Your QR. It&apos;s Free.</h3>
+                                </p>
+                                <h3 className="mt-8 text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl">
+                                    Make a QR code in a minute
+                                </h3>
                                 <p className="mt-4 max-w-md text-base leading-relaxed text-mochingo-rich-black/70">
-                                    Generate custom QR codes instantly. Add your link, personalize the design and
-                                    download your QR code in seconds.
+                                    Paste a link, pick a style and download your code as PNG, JPEG or PDF. Sign in with
+                                    Google to generate. The code points straight to your link and never expires.
                                 </p>
-                                <p className="mt-4 max-w-md text-sm leading-relaxed text-mochingo-rich-black/55">
-                                    These are static QR codes: they encode your link directly and never expire. Sign in
-                                    with Google to generate.
-                                </p>
-                                <div className="mt-10">
+                                <div className="mt-auto flex flex-wrap items-end justify-between gap-6 pt-10">
                                     <Link
                                         href="/qr-generator"
-                                        className="group inline-flex items-center gap-3 rounded-full bg-mochingo-rich-black px-7 py-3.5 text-sm font-bold tracking-wide text-mochingo-warm-oat transition-colors hover:bg-mochingo-rich-black/85"
+                                        className={`${buttonBase} bg-mochingo-rich-black text-mochingo-warm-oat hover:bg-mochingo-rich-black/85`}
                                     >
-                                        Generate Free QR
+                                        Generate a free QR
                                         <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                                     </Link>
+                                    <figure className="text-center">
+                                        <div className="rounded-2xl bg-white p-2.5 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.5)]">
+                                            <StaticQr
+                                                matrix={GENERATOR_QR}
+                                                variant="solid"
+                                                label="QR code that opens the Mochingo free QR generator"
+                                                className="h-28 w-28 text-mochingo-rich-black sm:h-32 sm:w-32"
+                                            />
+                                        </div>
+                                        <figcaption className="mt-2 text-xs text-mochingo-rich-black/55">Scan to try it</figcaption>
+                                    </figure>
                                 </div>
-                            </div>
+                            </article>
 
-                            {/* Option B — coming soon (visual only, no functionality) */}
-                            <div className="flex flex-col rounded-3xl border border-mochingo-warm-oat/20 p-8 md:p-10">
-                                <span className="mb-8 inline-flex w-fit items-center gap-2 rounded-full border border-mochingo-warm-oat/30 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-mochingo-warm-oat/80">
+                            {/* Dynamic QR — coming soon (visual only) */}
+                            <article className="flex flex-col rounded-[28px] border border-mochingo-warm-oat/20 p-7 sm:p-10">
+                                <p className="inline-flex w-fit items-center gap-2 rounded-full border border-mochingo-warm-oat/30 px-3.5 py-1.5 text-xs font-bold text-mochingo-warm-oat/80">
                                     <Clock size={12} aria-hidden />
-                                    Coming Soon
-                                </span>
-                                <h3 className="text-3xl font-black tracking-tight md:text-4xl">Your QR. Your Control.</h3>
-                                <p className="mt-4 max-w-md text-base leading-relaxed text-mochingo-warm-oat/70">
-                                    Create dynamic QR codes and change their destination whenever your business needs to
-                                    evolve.
+                                    Coming soon
                                 </p>
-                                <div className="mt-auto pt-10">
+                                <h3 className="mt-8 text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl">
+                                    Change where a QR points, any time
+                                </h3>
+                                <p className="mt-4 max-w-md text-base leading-relaxed text-mochingo-warm-oat/65">
+                                    Smart QR codes let you update the destination after you have printed the code, and
+                                    see how many people scan it, so your QR keeps up as your business changes.
+                                </p>
+                                <div className="mt-auto flex flex-wrap items-end justify-between gap-6 pt-10">
                                     <button
                                         type="button"
                                         disabled
                                         aria-disabled="true"
-                                        className="inline-flex cursor-not-allowed items-center gap-3 rounded-full border border-mochingo-warm-oat/25 px-7 py-3.5 text-sm font-bold tracking-wide text-mochingo-warm-oat/50"
+                                        className={`${buttonBase} cursor-not-allowed border border-mochingo-warm-oat/25 text-mochingo-warm-oat/50`}
                                     >
-                                        Coming Soon
+                                        Coming soon
                                     </button>
+                                    <StaticQr matrix={GENERATOR_QR} variant="ghost" className="h-28 w-28 text-mochingo-warm-oat/35 sm:h-32 sm:w-32" />
                                 </div>
-                            </div>
+                            </article>
                         </div>
                     </div>
                 </section>
 
                 {/* ── About ────────────────────────────────────────────── */}
-                <section id="about" className="scroll-mt-20 px-6 py-24 md:px-12 md:py-32">
-                    <div className="mx-auto grid max-w-7xl gap-14 lg:grid-cols-[1fr_1fr] lg:gap-24">
-                        <div>
-                            <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-mochingo-rich-black/50">
-                                About Mochingo
-                            </p>
-                            <h2 className="text-4xl font-black leading-[1.02] tracking-tighter md:text-6xl">
-                                Thoughtful design.
-                                <br />
-                                Real impact.
-                            </h2>
-                            <div className="my-8 h-px w-16 bg-mochingo-rich-black/25" />
-                            <p className="max-w-md text-lg leading-relaxed text-mochingo-rich-black/65">
-                                We use a contemporary approach that balances simplicity with strong visual presence,
-                                aligning with our brand&apos;s minimal and modern identity.
-                            </p>
+                <section id="about" className="relative isolate scroll-mt-20 overflow-hidden px-5 py-24 sm:px-8 sm:py-32 lg:px-12">
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 -z-10 [background-image:radial-gradient(rgba(0,0,0,0.14)_1px,transparent_1.4px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_80%_at_50%_50%,black,transparent_75%)] [-webkit-mask-image:radial-gradient(ellipse_70%_80%_at_50%_50%,black,transparent_75%)]"
+                    />
+                    <div className="mx-auto max-w-5xl text-center">
+                        <h2
+                            className="font-black leading-[0.98] tracking-tighter"
+                            style={{ fontSize: 'clamp(40px, 9.5vw, 96px)' }}
+                        >
+                            Thoughtful design.
+                            <br />
+                            Real impact.
+                        </h2>
+                        <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-mochingo-rich-black/65 sm:text-lg">
+                            We use a contemporary approach that balances simplicity with strong visual presence, in
+                            line with our minimal, modern identity.
+                        </p>
+                        <div className="mt-10 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+                            <Link
+                                href="/qr-generator"
+                                className={`${buttonBase} bg-mochingo-rich-black text-mochingo-warm-oat shadow-[0_14px_30px_-14px_rgba(0,0,0,0.6)] hover:bg-mochingo-rich-black/90`}
+                            >
+                                <QrCode size={16} />
+                                Create a free QR
+                            </Link>
+                            <ScrollLink
+                                targetId="products"
+                                className={`${buttonBase} border border-mochingo-rich-black/25 hover:border-mochingo-rich-black`}
+                            >
+                                See what we make
+                            </ScrollLink>
                         </div>
-                        <ul className="divide-y divide-mochingo-oat-line border-y border-mochingo-oat-line self-center">
-                            {[
-                                ['NFC Cards', 'Tap-to-connect cards and business cards.'],
-                                ['Smart & Custom QR Products', 'QR products made around your business.'],
-                                ['Digital Business Solutions', 'Simple tools that connect physical and digital.'],
-                                ['Custom Business Branding', 'Products designed in your brand’s look and feel.'],
-                                ['Dynamic QR Solutions', 'Editable QR destinations, coming soon.'],
-                            ].map(([title, text], i) => (
-                                <li key={title} className="flex items-baseline gap-5 py-5">
-                                    <span className="w-6 text-xs font-bold tabular-nums text-mochingo-rich-black/35">
-                                        {String(i + 1).padStart(2, '0')}
-                                    </span>
-                                    <div>
-                                        <p className="text-lg font-bold tracking-tight">{title}</p>
-                                        <p className="mt-1 text-sm text-mochingo-rich-black/60">{text}</p>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
                     </div>
                 </section>
             </main>

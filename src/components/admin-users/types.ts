@@ -59,7 +59,7 @@ export interface FreeQrStats {
 export interface FreeQrGeneration {
     id: string;
     url: string;
-    pattern: 'square' | 'dotted' | 'rounded';
+    pattern: 'square' | 'dotted' | 'rounded' | 'fluid';
     foreground: string;
     background: string;
     error_level: string;

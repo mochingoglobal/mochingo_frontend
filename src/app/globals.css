@@ -408,9 +408,39 @@ tbody td {
     animation: mg-fade-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Hero QR field: modules appear column by column as a scan line passes once (set --o and animation-delay inline). */
+@keyframes mg-module {
+    to { opacity: var(--o, 1); }
+}
+
+@keyframes mg-sweep {
+    0%   { left: 0; opacity: 0; }
+    8%   { opacity: 1; }
+    92%  { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+}
+
+.mg-module {
+    opacity: 0;
+    animation: mg-module 0.5s ease-out forwards;
+}
+
+.mg-sweep {
+    animation: mg-sweep 1.75s cubic-bezier(0.45, 0, 0.25, 1) 0.3s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .mg-fade-up,
     .mg-fade-in {
         animation: none;
+    }
+
+    .mg-module {
+        animation: none;
+        opacity: var(--o, 1);
+    }
+
+    .mg-sweep {
+        display: none;
     }
 }

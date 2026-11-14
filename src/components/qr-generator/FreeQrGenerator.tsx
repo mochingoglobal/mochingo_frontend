@@ -1,128 +1,59 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, Download, Link2, Loader2, Lock, QrCode, RotateCcw } from 'lucide-react';
+import { AlertCircle, Check, Infinity as InfinityIcon, Link2, Loader2, Lock, Pencil, QrCode } from 'lucide-react';
 import FreeQrSignInDialog from '@/components/qr-generator/FreeQrSignInDialog';
+import DesignStudio, { type LogoState } from './DesignStudio';
+import DownloadPanel from './DownloadPanel';
+import ExpandedPreview from './ExpandedPreview';
+import MiniPreviewBar from './MiniPreviewBar';
+import QrPreviewCard from './QrPreviewCard';
+import useMediaQuery from './useMediaQuery';
+import QrTypeTabs, { type QrKind } from './QrTypeTabs';
+import SmartQrComingSoon from './SmartQrComingSoon';
+import StepNav from './StepNav';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import { friendlyError, httpStatus, recordFreeQrGeneration } from '@/lib/freeQrApi';
 import {
-    DEFAULT_OPTIONS,
-    MARGIN_MAX,
-    MARGIN_MIN,
-    SIZE_MAX,
-    SIZE_MIN,
+    DEFAULT_DESIGN,
+    assessReliability,
     buildExportBlob,
     checkUrl,
+    effectiveErrorLevel,
     fileStem,
-    normalizeHex,
-    renderFreeQr,
-    scanWarning,
+    recordedPattern,
+    renderDesign,
     triggerDownload,
     type ExportFormat,
-    type QrErrorLevel,
-    type QrPattern,
+    type QrDesign,
 } from '@/lib/freeQr';
 
-const PREVIEW_PX = 640;
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+const EXT: Record<ExportFormat, string> = { png: 'png', jpeg: 'jpg', pdf: 'pdf' };
 
-const PATTERNS: { value: QrPattern; label: string }[] = [
-    { value: 'square', label: 'Square' },
-    { value: 'dotted', label: 'Dotted' },
-    { value: 'rounded', label: 'Rounded' },
-];
-
-const ERROR_LEVELS: { value: QrErrorLevel; label: string; hint: string }[] = [
-    { value: 'L', label: 'L', hint: '7%' },
-    { value: 'M', label: 'M', hint: '15%' },
-    { value: 'Q', label: 'Q', hint: '25%' },
-    { value: 'H', label: 'H', hint: '30%' },
-];
-
-const PRESETS: { name: string; fg: string; bg: string }[] = [
-    { name: 'Classic', fg: '#000000', bg: '#FFFFFF' },
-    { name: 'Mochingo', fg: '#000000', bg: '#F2EDE7' },
-    { name: 'Charcoal', fg: '#2B2B2B', bg: '#F5F1EB' },
-    { name: 'Espresso', fg: '#3B2A20', bg: '#F5F1EB' },
-    { name: 'Midnight', fg: '#14213D', bg: '#FFFFFF' },
-    { name: 'Forest', fg: '#1B4332', bg: '#F1F5EE' },
-];
-
-const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
-    { value: 'png', label: 'PNG', ext: 'png' },
-    { value: 'jpeg', label: 'JPEG', ext: 'jpg' },
-    { value: 'pdf', label: 'PDF', ext: 'pdf' },
-];
-
-const sectionLabel = 'text-xs font-bold uppercase tracking-[0.16em] text-mochingo-rich-black/55';
-const card = 'rounded-3xl border border-mochingo-oat-line bg-white/55 p-6 md:p-8';
-
-function ColorField({
-    label,
-    value,
-    onChange,
-}: {
-    label: string;
-    value: string;
-    onChange: (hex: string) => void;
-}) {
-    // `draft` holds what the user is typing; null means "show the committed value".
-    const [draft, setDraft] = useState<string | null>(null);
-    const text = draft ?? value;
-    const valid = normalizeHex(text) !== null;
-
-    return (
-        <div>
-            <label className="mb-2 block text-sm font-semibold" htmlFor={`hex-${label}`}>
-                {label}
-            </label>
-            <div className="flex items-center gap-2">
-                <input
-                    type="color"
-                    aria-label={`${label} colour picker`}
-                    value={value.toLowerCase()}
-                    onChange={(e) => {
-                        setDraft(null);
-                        onChange(e.target.value.toUpperCase());
-                    }}
-                    className="h-11 w-12 shrink-0 cursor-pointer rounded-xl border border-mochingo-oat-line bg-white p-1"
-                />
-                <input
-                    id={`hex-${label}`}
-                    value={text}
-                    spellCheck={false}
-                    maxLength={7}
-                    onChange={(e) => {
-                        setDraft(e.target.value);
-                        const hex = normalizeHex(e.target.value);
-                        if (hex) onChange(hex);
-                    }}
-                    onBlur={() => setDraft(null)}
-                    aria-invalid={!valid}
-                    className={`h-11 w-full rounded-xl border bg-white px-3 font-mono text-sm uppercase outline-none transition-colors focus:border-mochingo-rich-black ${
-                        valid ? 'border-mochingo-oat-line' : 'border-red-400'
-                    }`}
-                />
-            </div>
-        </div>
-    );
-}
+// Light panels: off-white with a thin black outline (no shadows, no pale-white fills).
+const card = 'rounded-[28px] border border-mochingo-rich-black/15 bg-white/40 p-5 sm:p-7';
 
 export default function FreeQrGenerator() {
+    const [kind, setKind] = useState<QrKind>('link');
+
+    // Link
     const [urlInput, setUrlInput] = useState('');
     const [urlError, setUrlError] = useState<string | null>(null);
     /** The exact string currently encoded in the QR. Null until the user presses Generate. */
     const [encoded, setEncoded] = useState<string | null>(null);
 
-    const [pattern, setPattern] = useState<QrPattern>(DEFAULT_OPTIONS.pattern);
-    const [foreground, setForeground] = useState(DEFAULT_OPTIONS.foreground);
-    const [background, setBackground] = useState(DEFAULT_OPTIONS.background);
-    const [size, setSize] = useState(DEFAULT_OPTIONS.size);
-    const [errorLevel, setErrorLevel] = useState<QrErrorLevel>(DEFAULT_OPTIONS.errorLevel);
-    const [margin, setMargin] = useState(DEFAULT_OPTIONS.margin);
+    // Design
+    const [design, setDesign] = useState<QrDesign>(DEFAULT_DESIGN);
+    const [logo, setLogo] = useState<LogoState | null>(null);
+    const [logoError, setLogoError] = useState<string | null>(null);
 
+    // Download
     const [downloading, setDownloading] = useState<ExportFormat | null>(null);
-    const [downloadMessage, setDownloadMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-    const canvasRef = useRef<HTMLCanvasElement>(null);
+    /** `key` ties the message to the artwork it was about, so it disappears as soon as the design changes. */
+    const [downloadMessage, setDownloadMessage] = useState<{ kind: 'ok' | 'error'; text: string; key: string } | null>(null);
+    const [downloaded, setDownloaded] = useState(false);
 
     // Sign-in gate: a QR can only be generated by a signed-in (Google) user, and every generation is recorded.
     const user = useConsumerAuthStore((s) => s.user);
@@ -134,44 +65,35 @@ export default function FreeQrGenerator() {
     /** The validated URL waiting for the user to finish signing in. */
     const pendingUrl = useRef<string | null>(null);
 
-    // Live preview: recomputed whenever the encoded text or any option changes.
-    const preview = useMemo<{ canvas: HTMLCanvasElement } | { error: string } | null>(() => {
+    // Phone/tablet behaviour: once a code exists the preview moves to the top, the link card collapses to one
+    // line, and a slim live-preview bar stays pinned while the full preview is scrolled out of view.
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const [editLink, setEditLink] = useState(false);
+    const [previewInView, setPreviewInView] = useState(true);
+    const [miniExpanded, setMiniExpanded] = useState(false);
+
+    const hasLogo = !!logo;
+    const patch = (p: Partial<QrDesign>) => setDesign((d) => ({ ...d, ...p }));
+
+    // The finished artwork. Recomputed whenever the link or any design choice changes (the live preview).
+    const art = useMemo<{ canvas: HTMLCanvasElement } | { error: string } | null>(() => {
         if (!encoded) return null;
         try {
-            return {
-                canvas: renderFreeQr({
-                    text: encoded,
-                    pattern,
-                    foreground,
-                    background,
-                    size: PREVIEW_PX,
-                    errorLevel,
-                    margin,
-                }),
-            };
+            return { canvas: renderDesign(encoded, { ...design, size: 640 }, logo?.image ?? null) };
         } catch (err) {
             return {
                 error:
-                    errorLevel !== 'L'
-                        ? 'This link is too long for the selected error-correction level. Choose a lower level (L or M) or use a shorter link.'
-                        : (err as Error).message || 'Could not generate a QR code for this link.',
+                    design.errorLevel !== 'L' && !hasLogo
+                        ? 'This link is too long for the selected error correction. Choose a lower level in Advanced options, or use a shorter link.'
+                        : (err as Error).message || 'Could not create a QR code for this link.',
             };
         }
-    }, [encoded, pattern, foreground, background, errorLevel, margin]);
-    const renderError = preview && 'error' in preview ? preview.error : null;
-
-    // Paint the result onto the visible canvas.
-    useEffect(() => {
-        const target = canvasRef.current;
-        if (!target) return;
-        if (preview && 'canvas' in preview) {
-            target.width = preview.canvas.width;
-            target.height = preview.canvas.height;
-            target.getContext('2d')?.drawImage(preview.canvas, 0, 0);
-        } else {
-            target.getContext('2d')?.clearRect(0, 0, target.width, target.height);
-        }
-    }, [preview]);
+    }, [encoded, design, logo, hasLogo]);
+    const artCanvas = art && 'canvas' in art ? art.canvas : null;
+    const artError = art && 'error' in art ? art.error : null;
+    const reliability = useMemo(() => assessReliability(design, hasLogo), [design, hasLogo]);
+    const artKey = useMemo(() => `${encoded ?? ''}|${logo?.name ?? ''}|${JSON.stringify(design)}`, [encoded, logo, design]);
+    const visibleMessage = downloadMessage && downloadMessage.key === artKey ? downloadMessage : null;
 
     /**
      * Records the generation on the server (URL, time, options) and only then shows the QR.
@@ -189,14 +111,23 @@ export default function FreeQrGenerator() {
         try {
             await recordFreeQrGeneration(token, {
                 url: value,
-                pattern,
-                foreground,
-                background,
-                error_level: errorLevel,
-                size,
-                margin,
+                pattern: recordedPattern(design),
+                foreground: design.foreground,
+                background: design.background,
+                error_level: effectiveErrorLevel(design, hasLogo),
+                size: design.size,
+                margin: design.margin,
             });
             setEncoded(value);
+            setEditLink(false);
+            setDownloaded(false);
+            setDownloadMessage(null);
+            // On phones, bring the new code into view at the top of the page.
+            if (!isDesktop) {
+                requestAnimationFrame(() => {
+                    document.getElementById('step-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            }
         } catch (err) {
             if (httpStatus(err) === 401) {
                 // Session expired or token invalid: ask the user to sign in again, then retry.
@@ -204,7 +135,7 @@ export default function FreeQrGenerator() {
                 pendingUrl.current = value;
                 setShowSignIn(true);
             } else {
-                setUrlError(friendlyError(err, 'Something went wrong while generating your QR. Please try again.'));
+                setUrlError(friendlyError(err, 'Something went wrong while creating your QR code. Please try again.'));
             }
         } finally {
             setGenerating(false);
@@ -214,7 +145,6 @@ export default function FreeQrGenerator() {
     const handleGenerate = (e?: React.FormEvent) => {
         e?.preventDefault();
         if (generating || !hydrated) return;
-        setDownloadMessage(null);
         const result = checkUrl(urlInput);
         if (!result.ok) {
             setUrlError(result.error);
@@ -240,363 +170,266 @@ export default function FreeQrGenerator() {
         logout();
         setEncoded(null);
         setDownloadMessage(null);
+        setDownloaded(false);
     };
 
-    const handleReset = () => {
-        setPattern(DEFAULT_OPTIONS.pattern);
-        setForeground(DEFAULT_OPTIONS.foreground);
-        setBackground(DEFAULT_OPTIONS.background);
-        setSize(DEFAULT_OPTIONS.size);
-        setErrorLevel(DEFAULT_OPTIONS.errorLevel);
-        setMargin(DEFAULT_OPTIONS.margin);
+    // ── Logo upload ───────────────────────────────────────────────────────────
+    const handleLogoFile = (file: File) => {
+        setLogoError(null);
+        if (!LOGO_TYPES.includes(file.type)) {
+            setLogoError('Please choose a PNG, JPG, WebP or SVG image.');
+            return;
+        }
+        if (file.size > MAX_LOGO_BYTES) {
+            setLogoError('That image is larger than 2 MB. Please choose a smaller one.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => setLogoError('We could not read that file. Please try another image.');
+        reader.onload = () => {
+            const url = String(reader.result);
+            const image = new Image();
+            image.onload = () => {
+                if (!image.naturalWidth || !image.naturalHeight) {
+                    setLogoError('We could not read that image. Please try another one.');
+                    return;
+                }
+                setLogo({ name: file.name, url, image });
+            };
+            image.onerror = () => setLogoError('We could not read that image. Please try another one.');
+            image.src = url;
+        };
+        reader.readAsDataURL(file);
     };
 
+    // ── Downloads ─────────────────────────────────────────────────────────────
     const handleDownload = async (format: ExportFormat) => {
-        if (!encoded || renderError) return;
+        if (!encoded || artError) return;
         setDownloading(format);
         setDownloadMessage(null);
         try {
-            const canvas = renderFreeQr({ text: encoded, pattern, foreground, background, size, errorLevel, margin });
+            // Re-render at the chosen output size so the file is sharp (the preview is smaller).
+            const canvas = renderDesign(encoded, design, logo?.image ?? null);
             const blob = await buildExportBlob(canvas, format, encoded);
-            const ext = FORMATS.find((f) => f.value === format)!.ext;
-            triggerDownload(blob, `${fileStem(encoded)}.${ext}`);
-            setDownloadMessage({ kind: 'ok', text: `${format.toUpperCase()} downloaded.` });
+            triggerDownload(blob, `${fileStem(encoded)}.${EXT[format]}`);
+            setDownloadMessage({ kind: 'ok', text: `Your ${format.toUpperCase()} file has been downloaded.`, key: artKey });
+            setDownloaded(true);
         } catch (err) {
-            setDownloadMessage({ kind: 'error', text: (err as Error).message || 'Download failed. Please try again.' });
+            setDownloadMessage({ kind: 'error', text: (err as Error).message || 'The download did not work. Please try again.', key: artKey });
         } finally {
             setDownloading(null);
         }
     };
 
-    const colourWarning = scanWarning(foreground, background);
+    const resetDesign = () => {
+        setDesign(DEFAULT_DESIGN);
+        setLogo(null);
+        setLogoError(null);
+    };
+
+    // Which step the person is on: Link until a QR exists, then Design, then Download once they have saved a file.
+    const step: 1 | 2 | 3 = !encoded ? 1 : downloaded ? 3 : 2;
+
+    // Keep the previous successful link in view if the field is edited afterwards.
     const currentCheck = checkUrl(urlInput);
     const pendingChange = encoded !== null && currentCheck.ok && currentCheck.value !== encoded;
-    const canDownload = encoded !== null && !renderError;
+
+    // Watch the full preview card: when it scrolls out of view on a phone, show the slim live-preview bar.
+    useEffect(() => {
+        if (kind !== 'link') return;
+        const el = document.getElementById('step-preview');
+        if (!el) return;
+        const observer = new IntersectionObserver(([entry]) => setPreviewInView(entry.isIntersecting), {
+            rootMargin: '-72px 0px 0px 0px',
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [kind]);
+
+    const miniVisible = !!artCanvas && !previewInView && !isDesktop && !showSignIn;
+    /** Link card shows as a single line on phones once a code exists (until "Edit" is tapped). */
+    const compactLink = !!encoded && !editLink && !isDesktop && !urlError;
+    const miniExpandedSrc = useMemo(
+        () => (miniExpanded && artCanvas ? artCanvas.toDataURL('image/png') : null),
+        [miniExpanded, artCanvas],
+    );
 
     return (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_430px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
-            {/* ── 1. URL input ───────────────────────────────────────── */}
-            <form onSubmit={handleGenerate} className={`${card} lg:col-start-1 lg:row-start-1`} noValidate>
-                <label htmlFor="qr-url" className="mb-3 block text-lg font-bold tracking-tight">
-                    Where should your QR code go?
-                </label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                    <div className="relative flex-1">
-                        <Link2
-                            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-mochingo-rich-black/40"
-                            aria-hidden
-                        />
-                        <input
-                            id="qr-url"
-                            type="text"
-                            inputMode="url"
-                            autoComplete="off"
-                            autoCapitalize="off"
-                            spellCheck={false}
-                            value={urlInput}
-                            onChange={(e) => {
-                                setUrlInput(e.target.value);
-                                if (urlError) setUrlError(null);
-                            }}
-                            placeholder="Paste your website or destination URL here..."
-                            aria-invalid={!!urlError}
-                            aria-describedby={urlError ? 'qr-url-error' : undefined}
-                            className={`h-14 w-full rounded-full border bg-white pl-12 pr-4 text-sm outline-none sm:pr-5 sm:text-base transition-colors placeholder:text-mochingo-rich-black/35 focus:border-mochingo-rich-black ${
-                                urlError ? 'border-red-400' : 'border-mochingo-oat-line'
-                            }`}
-                        />
-                    </div>
-                    <button
-                        type="submit"
-                        disabled={generating || !hydrated}
-                        className="inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-mochingo-rich-black px-8 text-sm font-bold tracking-wide text-mochingo-warm-oat transition-all hover:bg-mochingo-rich-black/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        {generating ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <QrCode size={18} aria-hidden />}
-                        {generating ? 'Generating…' : encoded ? 'Update QR' : 'Generate QR'}
-                    </button>
-                </div>
-                <div aria-live="polite" className="min-h-5">
-                    {urlError && (
-                        <p id="qr-url-error" role="alert" className="mt-3 flex items-start gap-2 text-sm font-medium text-red-600">
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                            {urlError}
-                        </p>
-                    )}
-                    {!urlError && pendingChange && (
-                        <p className="mt-3 text-sm text-mochingo-rich-black/60">
-                            The link has changed — press <strong>Update QR</strong> to refresh the code.
-                        </p>
-                    )}
-                </div>
-                <div className="mt-2 space-y-2 text-sm text-mochingo-rich-black/55">
-                    {hydrated && isAuthenticated && user ? (
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span>
-                                Signed in as <strong className="font-semibold text-mochingo-rich-black/80">{user.name || user.email}</strong>
-                            </span>
-                            <button
-                                type="button"
-                                onClick={handleSignOut}
-                                className="font-semibold underline underline-offset-4 hover:text-mochingo-rich-black"
-                            >
-                                Sign out
-                            </button>
-                        </p>
-                    ) : (
-                        <p className="flex items-start gap-2">
-                            <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                            Free to use. You&apos;ll sign in with Google when you generate.
-                        </p>
-                    )}
-                    <p>
-                        Static QR code: it encodes your link directly and never expires. We keep a record of the links
-                        you generate.
-                    </p>
-                </div>
-            </form>
+        <div>
+            <QrTypeTabs value={kind} onChange={setKind} />
 
-            {/* ── 3. Preview + downloads ─────────────────────────────── */}
-            <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-                <div className={`${card} lg:sticky lg:top-28`}>
-                    <div className="mb-5 flex items-center justify-between">
-                        <h2 className={sectionLabel}>Preview</h2>
-                        {encoded && (
-                            <span className="rounded-full bg-mochingo-rich-black/5 px-3 py-1 text-xs font-semibold">
-                                Updates live
-                            </span>
-                        )}
-                    </div>
-
-                    <div
-                        className="relative mx-auto aspect-square w-full max-w-[360px] overflow-hidden rounded-2xl border border-mochingo-oat-line"
-                        style={{ background: encoded ? background : undefined }}
-                    >
-                        {/* Canvas stays mounted so the ref is always available for the live preview effect. */}
-                        <canvas
-                            ref={canvasRef}
-                            aria-label={encoded ? `QR code for ${encoded}` : undefined}
-                            role="img"
-                            className={`h-full w-full transition-opacity duration-300 ${encoded && !renderError ? 'opacity-100' : 'opacity-0'}`}
-                        />
-                        {(!encoded || renderError) && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-mochingo-warm-oat/60 p-8 text-center">
-                                {renderError ? (
-                                    <>
-                                        <AlertCircle className="h-8 w-8 text-red-500" aria-hidden />
-                                        <p className="text-sm font-medium text-red-600">{renderError}</p>
-                                    </>
-                                ) : (
-                                    <>
-                                        <QrCode className="h-10 w-10 text-mochingo-rich-black/25" aria-hidden />
-                                        <p className="text-sm font-medium text-mochingo-rich-black/55">
-                                            Your QR code will appear here
-                                        </p>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {encoded && (
-                        <p className="mt-4 break-all text-center text-xs text-mochingo-rich-black/55">
-                            <span className="font-semibold text-mochingo-rich-black/75">Encodes:</span> {encoded}
-                        </p>
-                    )}
-
-                    <div className="mt-6">
-                        <p className={`${sectionLabel} mb-3`}>Download</p>
-                        <div className="grid grid-cols-3 gap-2">
-                            {FORMATS.map((f) => (
-                                <button
-                                    key={f.value}
-                                    type="button"
-                                    disabled={!canDownload || downloading !== null}
-                                    onClick={() => handleDownload(f.value)}
-                                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-mochingo-rich-black text-sm font-bold text-mochingo-warm-oat transition-colors hover:bg-mochingo-rich-black/85 disabled:cursor-not-allowed disabled:opacity-35"
-                                >
-                                    {downloading === f.value ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                                    ) : (
-                                        <Download className="h-4 w-4" aria-hidden />
-                                    )}
-                                    {f.label}
-                                </button>
-                            ))}
+            <div id="qr-kind-panel" role="tabpanel" aria-labelledby={kind === 'link' ? 'qr-kind-link' : 'qr-kind-smart'} className="mt-6 sm:mt-8">
+                {kind === 'smart' ? (
+                    <SmartQrComingSoon onBack={() => setKind('link')} />
+                ) : (
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6 lg:gap-y-6 xl:grid-cols-[230px_minmax(0,1fr)_410px]">
+                        {/* Layout: phones = one column. 1024px+ = form and studio, then a sticky preview. 1280px+ = steps, form and studio, preview. */}
+                        {/* Steps */}
+                        <div className="order-1 lg:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:self-start xl:sticky xl:top-28">
+                            <StepNav current={step} />
                         </div>
-                        <p className="mt-3 text-xs text-mochingo-rich-black/50">
-                            Exports at {size} px wide (nearest whole-module size). PDF is an A4 page with the QR code
-                            centred.
-                        </p>
-                        <div aria-live="polite" className="min-h-5">
-                            {downloadMessage && (
-                                <p
-                                    className={`mt-2 flex items-center gap-2 text-sm font-medium ${
-                                        downloadMessage.kind === 'ok' ? 'text-emerald-700' : 'text-red-600'
-                                    }`}
-                                >
-                                    {downloadMessage.kind === 'ok' ? (
-                                        <Check className="h-4 w-4" aria-hidden />
-                                    ) : (
-                                        <AlertCircle className="h-4 w-4" aria-hidden />
-                                    )}
-                                    {downloadMessage.text}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-            {/* ── 2. Customisation ───────────────────────────────────── */}
-            <div className={`${card} lg:col-start-1 lg:row-start-2`}>
-                <div className="mb-7 flex items-center justify-between">
-                    <h2 className="text-lg font-bold tracking-tight">Customise</h2>
-                    <button
-                        type="button"
-                        onClick={handleReset}
-                        className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-mochingo-rich-black/65 transition-colors hover:bg-mochingo-rich-black/5 hover:text-mochingo-rich-black"
-                    >
-                        <RotateCcw size={14} aria-hidden /> Reset
-                    </button>
-                </div>
-
-                <div className="space-y-8">
-                    {/* Pattern */}
-                    <fieldset>
-                        <legend className={`${sectionLabel} mb-3`}>Pattern</legend>
-                        <div className="grid grid-cols-3 gap-2">
-                            {PATTERNS.map((p) => (
-                                <label key={p.value} className="cursor-pointer">
-                                    <input
-                                        type="radio"
-                                        name="pattern"
-                                        value={p.value}
-                                        checked={pattern === p.value}
-                                        onChange={() => setPattern(p.value)}
-                                        className="peer sr-only"
-                                    />
-                                    <span className="flex h-12 items-center justify-center rounded-full border border-mochingo-oat-line bg-white text-sm font-semibold transition-colors peer-checked:border-mochingo-rich-black peer-checked:bg-mochingo-rich-black peer-checked:text-mochingo-warm-oat peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                                        {p.label}
+                        {/* 1. Link */}
+                        <form id="step-link" onSubmit={handleGenerate} noValidate className={`${card} ${encoded ? 'order-3' : 'order-2'} scroll-mt-40 lg:order-none lg:col-start-1 lg:row-start-2 xl:col-start-2 xl:row-start-1 ${compactLink ? '!p-4' : ''}`}>
+                            {compactLink ? (
+                                <div className="flex items-center gap-3">
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mochingo-rich-black text-mochingo-warm-oat" aria-hidden>
+                                        <Check size={16} />
                                     </span>
-                                </label>
-                            ))}
-                        </div>
-                    </fieldset>
-
-                    {/* Colours */}
-                    <fieldset>
-                        <legend className={`${sectionLabel} mb-3`}>Colours</legend>
-                        <div className="mb-4 flex flex-wrap gap-2">
-                            {PRESETS.map((p) => {
-                                const active = p.fg === foreground.toUpperCase() && p.bg === background.toUpperCase();
-                                return (
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-semibold text-mochingo-rich-black/55">Your link</p>
+                                        <p className="truncate text-sm font-bold">{encoded}</p>
+                                    </div>
                                     <button
-                                        key={p.name}
                                         type="button"
                                         onClick={() => {
-                                            setForeground(p.fg);
-                                            setBackground(p.bg);
+                                            setEditLink(true);
+                                            requestAnimationFrame(() => document.getElementById('qr-url')?.focus());
                                         }}
-                                        aria-pressed={active}
-                                        className={`inline-flex items-center gap-2 rounded-full border bg-white py-1.5 pl-1.5 pr-4 text-sm font-semibold transition-colors ${
-                                            active ? 'border-mochingo-rich-black' : 'border-mochingo-oat-line hover:border-mochingo-rich-black/50'
-                                        }`}
+                                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-mochingo-rich-black/25 px-4 text-sm font-semibold transition-colors hover:border-mochingo-rich-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mochingo-rich-black"
                                     >
-                                        <span
-                                            className="flex h-7 w-7 items-center justify-center rounded-full border border-black/10"
-                                            style={{ background: p.bg }}
-                                            aria-hidden
-                                        >
-                                            <span className="h-3.5 w-3.5 rounded-full" style={{ background: p.fg }} />
-                                        </span>
-                                        {p.name}
+                                        <Pencil size={14} aria-hidden /> Edit
                                     </button>
-                                );
-                            })}
-                        </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <ColorField label="Foreground" value={foreground} onChange={setForeground} />
-                            <ColorField label="Background" value={background} onChange={setBackground} />
-                        </div>
-                        {colourWarning && (
-                            <p role="status" className="mt-3 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                                {colourWarning}
-                            </p>
-                        )}
-                    </fieldset>
+                                </div>
+                            ) : (
+                            <>
+                            <div className="mb-6 flex items-start gap-3.5">
+                                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mochingo-rich-black text-sm font-black text-mochingo-warm-oat" aria-hidden>1</span>
+                                <div>
+                                    <label htmlFor="qr-url" className="block text-xl font-black leading-tight tracking-tight sm:text-2xl">Add your link</label>
+                                    <p className="mt-1 text-sm text-mochingo-rich-black/60">Paste the web address you want your QR code to open.</p>
+                                </div>
+                            </div>
+                            {/* One large input bar; on wider screens the button sits inside it. */}
+                            <div className="flex flex-col gap-3 sm:relative sm:block">
+                                <div className="relative">
+                                    <Link2 className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-mochingo-rich-black/45" aria-hidden />
+                                    <input
+                                        id="qr-url"
+                                        type="text"
+                                        inputMode="url"
+                                        autoComplete="off"
+                                        autoCapitalize="off"
+                                        spellCheck={false}
+                                        value={urlInput}
+                                        onChange={(e) => {
+                                            setUrlInput(e.target.value);
+                                            if (urlError) setUrlError(null);
+                                        }}
+                                        placeholder="https://your-website.com"
+                                        aria-invalid={!!urlError}
+                                        aria-describedby={urlError ? 'qr-url-error' : 'qr-url-help'}
+                                        className={`h-16 w-full rounded-full border-[1.5px] bg-white pl-14 pr-5 text-base outline-none transition-shadow placeholder:text-mochingo-rich-black/35 focus:shadow-[0_0_0_4px_rgba(0,0,0,0.08)] sm:pr-[11.5rem] ${
+                                            urlError ? 'border-red-500' : 'border-mochingo-rich-black'
+                                        }`}
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={generating || !hydrated}
+                                    className="inline-flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-mochingo-rich-black px-7 text-sm font-bold tracking-wide text-mochingo-warm-oat transition-all hover:bg-mochingo-rich-black/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:absolute sm:right-2 sm:top-2 sm:h-12 sm:w-auto"
+                                >
+                                    {generating ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <QrCode size={18} aria-hidden />}
+                                    {generating ? 'Generating…' : encoded ? 'Update QR' : 'Generate QR'}
+                                </button>
+                            </div>
 
-                    {/* Size / margin / EC */}
-                    <div className="grid gap-8 sm:grid-cols-2">
-                        <div>
-                            <div className="mb-3 flex items-baseline justify-between">
-                                <label htmlFor="qr-size" className={sectionLabel}>
-                                    Size
-                                </label>
-                                <span className="text-sm font-semibold tabular-nums">{size} px</span>
+                            <div aria-live="polite" className="min-h-5">
+                                {urlError && (
+                                    <p id="qr-url-error" role="alert" className="mt-3 flex items-start gap-2 text-sm font-medium text-red-600">
+                                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                                        {urlError}
+                                    </p>
+                                )}
+                                {!urlError && pendingChange && (
+                                    <p className="mt-3 text-sm text-mochingo-rich-black/60">
+                                        The link has changed. Press <strong>Update QR</strong> to refresh the code.
+                                    </p>
+                                )}
                             </div>
-                            <input
-                                id="qr-size"
-                                type="range"
-                                min={SIZE_MIN}
-                                max={SIZE_MAX}
-                                step={64}
-                                value={size}
-                                onChange={(e) => setSize(Number(e.target.value))}
-                                className="w-full accent-black"
+
+                            <div id="qr-url-help" className="mt-5 grid gap-4 border-t border-mochingo-rich-black/10 pt-5 text-sm leading-relaxed text-mochingo-rich-black/60 sm:grid-cols-2 sm:gap-8">
+                                {hydrated && isAuthenticated && user ? (
+                                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <Lock className="h-4 w-4 shrink-0" aria-hidden />
+                                        <span>
+                                            Signed in as <strong className="font-semibold text-mochingo-rich-black">{user.name || user.email}</strong>
+                                        </span>
+                                        <button type="button" onClick={handleSignOut} className="min-h-[32px] font-semibold text-mochingo-rich-black underline underline-offset-4 hover:no-underline">
+                                            Sign out
+                                        </button>
+                                    </p>
+                                ) : (
+                                    <p className="flex items-start gap-2.5">
+                                        <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                                        Free to use. You will sign in with Google when you generate.
+                                    </p>
+                                )}
+                                <p className="flex items-start gap-2.5">
+                                    <InfinityIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                                    A Link QR holds your link directly, so it never expires. We keep a record of the links you generate.
+                                </p>
+                            </div>
+                            </>
+                            )}
+                        </form>
+
+                        {/* 2. Design studio */}
+                        <div className="order-4 lg:order-none lg:col-start-1 lg:row-start-3 xl:col-start-2 xl:row-start-2">
+                            <DesignStudio
+                                miniBarVisible={miniVisible}
+                                design={design}
+                                onChange={patch}
+                                onResetAll={resetDesign}
+                                logo={logo}
+                                logoError={logoError}
+                                onLogoFile={handleLogoFile}
+                                onLogoRemove={() => {
+                                    setLogo(null);
+                                    setLogoError(null);
+                                }}
+                                generated={!!encoded}
                             />
                         </div>
-                        <div>
-                            <div className="mb-3 flex items-baseline justify-between">
-                                <label htmlFor="qr-margin" className={sectionLabel}>
-                                    Margin
-                                </label>
-                                <span className="text-sm font-semibold tabular-nums">{margin} modules</span>
+
+                        {/* Preview + download. On phones the wrapper disappears (display: contents) so each card takes its own
+                            place in the order: preview first once a code exists, download last. On desktop they stack, sticky. */}
+                        <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:block lg:space-y-4 lg:self-start lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden xl:col-start-3 xl:row-span-2 xl:row-start-1">
+                            <div className={`${encoded ? 'order-2' : 'order-3'} lg:order-none`}>
+                                <QrPreviewCard
+                                    art={artCanvas}
+                                    error={artError}
+                                    encoded={encoded}
+                                    generating={generating}
+                                    reliability={reliability}
+                                    onResetDesign={resetDesign}
+                                />
                             </div>
-                            <input
-                                id="qr-margin"
-                                type="range"
-                                min={MARGIN_MIN}
-                                max={MARGIN_MAX}
-                                step={1}
-                                value={margin}
-                                onChange={(e) => setMargin(Number(e.target.value))}
-                                className="w-full accent-black"
-                            />
-                            {margin < 2 && (
-                                <p className="mt-2 text-xs text-amber-800">
-                                    A very small margin can stop some scanners from reading the code. 4 is recommended.
-                                </p>
-                            )}
+                            <div className="order-5 lg:order-none">
+                                <DownloadPanel
+                                    disabled={!encoded || !!artError}
+                                    downloading={downloading}
+                                    onDownload={handleDownload}
+                                    message={visibleMessage}
+                                    sizePx={design.size}
+                                />
+                            </div>
                         </div>
                     </div>
-
-                    <fieldset>
-                        <legend className={`${sectionLabel} mb-3`}>Error correction</legend>
-                        <div className="grid grid-cols-4 gap-2">
-                            {ERROR_LEVELS.map((l) => (
-                                <label key={l.value} className="cursor-pointer">
-                                    <input
-                                        type="radio"
-                                        name="error-level"
-                                        value={l.value}
-                                        checked={errorLevel === l.value}
-                                        onChange={() => setErrorLevel(l.value)}
-                                        className="peer sr-only"
-                                    />
-                                    <span className="flex h-14 flex-col items-center justify-center rounded-2xl border border-mochingo-oat-line bg-white transition-colors peer-checked:border-mochingo-rich-black peer-checked:bg-mochingo-rich-black peer-checked:text-mochingo-warm-oat peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                                        <span className="text-sm font-bold leading-none">{l.label}</span>
-                                        <span className="mt-1 text-[11px] leading-none opacity-65">{l.hint}</span>
-                                    </span>
-                                </label>
-                            ))}
-                        </div>
-                        <p className="mt-3 text-xs text-mochingo-rich-black/50">
-                            Higher levels can be read even if the code is slightly damaged, but make the pattern denser.
-                        </p>
-                    </fieldset>
-                </div>
+                )}
             </div>
+
+            {miniVisible && artCanvas && (
+                <MiniPreviewBar
+                    art={artCanvas}
+                    level={reliability.level}
+                    onExpand={() => setMiniExpanded(true)}
+                    onDownload={() => document.getElementById('step-download')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                />
+            )}
+            {miniExpanded && (
+                <ExpandedPreview src={miniExpandedSrc} alt={`Large QR code for ${encoded ?? 'your link'}`} onClose={() => setMiniExpanded(false)} />
+            )}
 
             <FreeQrSignInDialog open={showSignIn} onClose={handleSignInClosed} onSignedIn={handleSignedIn} />
         </div>

@@ -7,7 +7,7 @@
 import { isAxiosError } from 'axios';
 import api from '@/lib/api';
 import type { ConsumerUser } from '@/store/consumerAuthStore';
-import type { QrErrorLevel, QrPattern } from '@/lib/freeQr';
+import type { QrErrorLevel, RecordedPattern } from '@/lib/freeQr';
 
 export const FREE_QR_LOGIN_SOURCE = 'free_qr';
 
@@ -18,7 +18,7 @@ export async function googleLoginForFreeQr(credential: string): Promise<{ user: 
 
 export interface FreeQrGenerationPayload {
     url: string;
-    pattern: QrPattern;
+    pattern: RecordedPattern;
     foreground: string;
     background: string;
     error_level: QrErrorLevel;
