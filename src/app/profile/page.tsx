@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, QrCode, Edit2, X, ScanLine, Link2, Search, Link as LinkIcon, Camera, MessageSquare, MapPin, Globe, ChevronDown, Star, CheckCircle2, User as UserIcon } from 'lucide-react';
+import { Loader2, QrCode, Edit2, X, ScanLine, Link2, Search, Link as LinkIcon, Camera, MessageSquare, MapPin, Globe, ChevronDown, Star, CheckCircle2, User as UserIcon, Plus } from 'lucide-react';
 import type { AxiosError } from 'axios';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import api from '@/lib/api';
@@ -11,6 +11,7 @@ import { formatDateTime } from '@/lib/utils';
 import Link from 'next/link';
 import Image from 'next/image';
 import QRScanner from '@/components/QRScanner';
+import MyStores from '@/components/store/MyStores';
 import { IconWhatsApp, IconGoogle, IconInstagram } from '@/components/BrandIcons';
 
 interface ConsumerQR {
@@ -283,8 +284,15 @@ export default function ProfileDashboard() {
                         <Link href="/profile" className="border-b-2 border-mochingo-rich-black pb-1">Dashboard</Link>
                         <span className="opacity-30 cursor-not-allowed pb-1" title="Coming soon">QR Codes</span>
                         <span className="opacity-30 cursor-not-allowed pb-1" title="Coming soon">Analytics</span>
+                        <Link href="/manage" className="border-b-2 border-transparent pb-1 hover:opacity-60 transition-opacity">My Store</Link>
                     </nav>
                     
+                    <div className="flex items-center gap-3">
+                    {/* Store creation entry point (all screen sizes) */}
+                    <Link href="/get-a-store" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-mochingo-rich-black px-4 text-[13px] font-bold text-mochingo-warm-oat hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mochingo-rich-black">
+                        <Plus size={15} aria-hidden /> Create Store
+                    </Link>
+
                     {/* User Dropdown */}
                     <div className="relative">
                         <button 
@@ -293,7 +301,7 @@ export default function ProfileDashboard() {
                         >
                             <div className="w-9 h-9 rounded-full bg-mochingo-rich-black flex items-center justify-center text-mochingo-warm-oat font-bold text-sm select-none overflow-hidden group-hover:scale-105 transition-transform">
                                 {user.profile_picture ? (
-                                    <img src={user.profile_picture} alt="Profile" className="w-full h-full object-cover" />
+                                    <img src={user.profile_picture} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                                 ) : (
                                     user.name[0].toLowerCase()
                                 )}
@@ -310,6 +318,8 @@ export default function ProfileDashboard() {
                                         <p className="text-xs opacity-60 truncate">{user.email}</p>
                                     </div>
                                     <div className="p-1">
+                                        <Link href="/manage" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">My Store</Link>
+                                        <Link href="/get-a-store" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Create Store</Link>
                                         <Link href="#" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Profile</Link>
                                         <Link href="#" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Account Settings</Link>
                                     </div>
@@ -329,6 +339,7 @@ export default function ProfileDashboard() {
                                 </div>
                             </>
                         )}
+                    </div>
                     </div>
                     
                 </div>
@@ -383,6 +394,8 @@ export default function ProfileDashboard() {
                 {/* Right Column (QR List & Search) */}
                 <div className="flex-1 min-w-0">
                     
+                    <MyStores />
+
                     {/* Header Row */}
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-[26px] md:text-3xl font-black tracking-tight">Your QR codes</h2>

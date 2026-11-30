@@ -88,6 +88,12 @@ export default function SiteHeader() {
                 </nav>
 
                 <div className="flex items-center gap-2">
+                    <Link
+                        href="/get-a-store"
+                        className="hidden sm:inline-flex h-10 items-center rounded-full bg-mochingo-rich-black px-5 text-sm font-semibold text-mochingo-warm-oat transition-opacity hover:opacity-85"
+                    >
+                        Create Store
+                    </Link>
                     <UserLoginButton />
                     <button
                         type="button"
@@ -103,6 +109,13 @@ export default function SiteHeader() {
 
             {open && (
                 <nav className="lg:hidden border-t border-mochingo-oat-line px-6 pb-6 pt-2" aria-label="Mobile">
+                    <Link
+                        href="/get-a-store"
+                        onClick={() => setOpen(false)}
+                        className="mb-2 mt-3 flex h-12 items-center justify-center rounded-full bg-mochingo-rich-black text-base font-semibold text-mochingo-warm-oat sm:hidden"
+                    >
+                        Create Store
+                    </Link>
                     <ul className="flex flex-col">
                         {NAV.map((item) => (
                             <li key={item.label} className="border-b border-mochingo-oat-line/60 last:border-0">

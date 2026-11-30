@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, LogOut, Loader2, X } from 'lucide-react';
+import { User, LogOut, Loader2, X, Store } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import { GoogleLogin } from '@react-oauth/google';
@@ -53,7 +53,7 @@ export default function UserLoginButton() {
                     className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-800 border border-slate-700 hover:border-indigo-500 transition-colors overflow-hidden"
                 >
                     {user.profile_picture ? (
-                        <img src={user.profile_picture} alt="Profile" className="w-full h-full object-cover" />
+                        <img src={user.profile_picture} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     ) : (
                         <span className="font-bold text-white">{user.name?.[0]}</span>
                     )}
@@ -73,6 +73,15 @@ export default function UserLoginButton() {
                             className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 transition-colors flex items-center gap-2"
                         >
                             <User size={16} /> My Dashboard
+                        </button>
+                        <button
+                            onClick={() => {
+                                setShowDropdown(false);
+                                router.push('/manage');
+                            }}
+                            className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 transition-colors flex items-center gap-2"
+                        >
+                            <Store size={16} /> My Store
                         </button>
                         <button 
                             onClick={() => {
