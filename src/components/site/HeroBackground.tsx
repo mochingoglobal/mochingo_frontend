@@ -71,7 +71,7 @@ function QrFragment({ animate, svgClassName }: { animate: boolean; svgClassName:
                         style={{ '--o': m.o, animationDelay: `${(0.3 + (m.x / SIZE) * 1.6).toFixed(2)}s` } as CSSProperties}
                     />
                 ) : (
-                    <rect key={`${m.x}-${m.y}`} x={m.x + 0.1} y={m.y + 0.1} width="0.8" height="0.8" rx="0.22" opacity={m.o} />
+                    <rect key={`${m.x}-${m.y}`} x={m.x + 0.1} y={m.y + 0.1} width="0.8" height="0.8" rx="0.22" opacity={Math.round(m.o * 1000) / 1000} />
                 ),
             )}
         </svg>

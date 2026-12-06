@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import BackButton from '@/components/site/BackButton';
 import { GoogleLogin } from '@react-oauth/google';
 import { ChevronDown, Check, ExternalLink, LogOut } from 'lucide-react';
 import api from '@/lib/api';
@@ -75,6 +76,7 @@ export default function ManagePage() {
     if (!isAuthenticated || !token) {
         return shell(
             <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
+                <BackButton fallback="/" className="mb-8 self-start" />
                 <p className="text-sm font-semibold text-mochingo-warm-oat/55">Mochingo</p>
                 <h1 className="mt-2 text-4xl font-bold leading-tight">Manage your store</h1>
                 <p className="mt-3 text-[15px] leading-relaxed text-mochingo-warm-oat/65">
@@ -102,6 +104,7 @@ export default function ManagePage() {
 
     return shell(
         <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
+            <BackButton fallback="/profile" fixed label="Back to profile" className="mb-2" />
             <header className="sticky top-0 z-30 -mx-4 mb-5 flex items-center justify-between gap-3 border-b border-white/10 bg-black/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
                 <button onClick={() => stores && stores.length > 1 && setSwitcher(true)} className={cn('flex min-w-0 items-center gap-2 rounded-full py-1.5 pl-1 pr-3', focusRing, stores && stores.length > 1 && 'hover:bg-white/8')} aria-label="Switch store" aria-haspopup="dialog">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-mochingo-warm-oat text-base font-bold text-mochingo-rich-black">

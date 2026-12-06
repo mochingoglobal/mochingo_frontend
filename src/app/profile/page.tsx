@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, QrCode, Edit2, X, ScanLine, Link2, Search, Link as LinkIcon, Camera, MessageSquare, MapPin, Globe, ChevronDown, Star, CheckCircle2, User as UserIcon, Plus } from 'lucide-react';
 import type { AxiosError } from 'axios';
@@ -12,6 +12,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import QRScanner from '@/components/QRScanner';
 import MyStores from '@/components/store/MyStores';
+import ProfileAnalytics from '@/components/smart-qr/ProfileAnalytics';
+import MyQrCodes from '@/components/smart-qr/MyQrCodes';
+import UserLoginButton from '@/components/UserLoginButton';
 import { IconWhatsApp, IconGoogle, IconInstagram } from '@/components/BrandIcons';
 
 interface ConsumerQR {
@@ -72,9 +75,27 @@ function getServiceName(url: string | undefined | null) {
     return 'Website';
 }
 
-export default function ProfileDashboard() {
+export default function ProfilePage() {
+    // useSearchParams (the open tab) needs a Suspense boundary.
+    return (
+        <Suspense
+            fallback={
+                <div className="min-h-screen bg-mochingo-warm-oat flex items-center justify-center">
+                    <Loader2 size={32} className="animate-spin text-mochingo-rich-black" />
+                </div>
+            }
+        >
+            <ProfileDashboard />
+        </Suspense>
+    );
+}
+
+function ProfileDashboard() {
     const { user, isAuthenticated, token, logout } = useConsumerAuthStore();
     const router = useRouter();
+    /** Header tabs. "QR Codes" and "Analytics" cover the Smart QR codes this customer bought. */
+    const tabParam = useSearchParams().get('tab');
+    const tab = tabParam === 'qr-codes' || tabParam === 'analytics' ? tabParam : 'dashboard';
     const queryClient = useQueryClient();
 
     const [isHydrated, setIsHydrated] = useState(false);
@@ -98,7 +119,6 @@ export default function ProfileDashboard() {
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
     // Dropdown State
-    const [showDropdown, setShowDropdown] = useState(false);
 
     // Post-scan modal state
     const [scannedToken, setScannedToken] = useState<string | null>(null);
@@ -281,9 +301,9 @@ export default function ProfileDashboard() {
                     
                     {/* Desktop Navigation */}
                     <nav className="hidden md:flex items-center gap-8 text-[13px] font-bold tracking-wide">
-                        <Link href="/profile" className="border-b-2 border-mochingo-rich-black pb-1">Dashboard</Link>
-                        <span className="opacity-30 cursor-not-allowed pb-1" title="Coming soon">QR Codes</span>
-                        <span className="opacity-30 cursor-not-allowed pb-1" title="Coming soon">Analytics</span>
+                        <Link href="/profile" aria-current={tab === 'dashboard' ? 'page' : undefined} className={`border-b-2 pb-1 ${tab === 'dashboard' ? 'border-mochingo-rich-black' : 'border-transparent hover:opacity-60 transition-opacity'}`}>Dashboard</Link>
+                        <Link href="/profile?tab=qr-codes" aria-current={tab === 'qr-codes' ? 'page' : undefined} className={`border-b-2 pb-1 ${tab === 'qr-codes' ? 'border-mochingo-rich-black' : 'border-transparent hover:opacity-60 transition-opacity'}`}>QR Codes</Link>
+                        <Link href="/profile?tab=analytics" aria-current={tab === 'analytics' ? 'page' : undefined} className={`border-b-2 pb-1 ${tab === 'analytics' ? 'border-mochingo-rich-black' : 'border-transparent hover:opacity-60 transition-opacity'}`}>Analytics</Link>
                         <Link href="/manage" className="border-b-2 border-transparent pb-1 hover:opacity-60 transition-opacity">My Store</Link>
                     </nav>
                     
@@ -293,61 +313,35 @@ export default function ProfileDashboard() {
                         <Plus size={15} aria-hidden /> Create Store
                     </Link>
 
-                    {/* User Dropdown */}
-                    <div className="relative">
-                        <button 
-                            onClick={() => setShowDropdown(!showDropdown)}
-                            className="flex items-center gap-2 group"
-                        >
-                            <div className="w-9 h-9 rounded-full bg-mochingo-rich-black flex items-center justify-center text-mochingo-warm-oat font-bold text-sm select-none overflow-hidden group-hover:scale-105 transition-transform">
-                                {user.profile_picture ? (
-                                    <img src={user.profile_picture} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
-                                ) : (
-                                    user.name[0].toLowerCase()
-                                )}
-                            </div>
-                            <svg className="w-4 h-4 opacity-50 hidden md:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-                        </button>
-
-                        {showDropdown && (
-                            <>
-                                <div className="fixed inset-0 z-40" onClick={() => setShowDropdown(false)} />
-                                <div className="absolute right-0 mt-3 w-56 bg-mochingo-warm-oat border rounded-xl shadow-2xl z-50 overflow-hidden" style={{ borderColor: '#D8D1C8' }}>
-                                    <div className="px-4 py-3 border-b" style={{ borderColor: 'rgba(216,209,200,0.5)' }}>
-                                        <p className="text-sm font-bold truncate">{user.name}</p>
-                                        <p className="text-xs opacity-60 truncate">{user.email}</p>
-                                    </div>
-                                    <div className="p-1">
-                                        <Link href="/manage" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">My Store</Link>
-                                        <Link href="/get-a-store" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Create Store</Link>
-                                        <Link href="#" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Profile</Link>
-                                        <Link href="#" className="block px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors">Account Settings</Link>
-                                    </div>
-                                    <div className="p-1 border-t" style={{ borderColor: 'rgba(216,209,200,0.5)' }}>
-                                        <button 
-                                            onClick={() => {
-                                                api.post('/consumer/auth/logout').finally(() => {
-                                                    logout();
-                                                    router.push('/');
-                                                });
-                                            }}
-                                            className="w-full text-left px-3 py-2 text-sm font-medium hover:bg-black/5 rounded-lg transition-colors flex items-center gap-2"
-                                        >
-                                            Sign out
-                                        </button>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
+                    {/* Same account menu as the rest of the site */}
+                    <UserLoginButton />
                     </div>
                     
                 </div>
             </header>
 
+            {/* Phones: the header links are hidden, so the tabs sit here. */}
+            <nav aria-label="Profile sections" className="md:hidden flex gap-2 overflow-x-auto px-6 pt-4">
+                {[
+                    { href: '/profile', label: 'Dashboard', on: tab === 'dashboard' },
+                    { href: '/profile?tab=qr-codes', label: 'QR Codes', on: tab === 'qr-codes' },
+                    { href: '/profile?tab=analytics', label: 'Analytics', on: tab === 'analytics' },
+                    { href: '/manage', label: 'My Store', on: false },
+                ].map((t) => (
+                    <Link key={t.href} href={t.href} aria-current={t.on ? 'page' : undefined} className={`inline-flex h-11 shrink-0 items-center rounded-full px-5 text-sm font-bold ${t.on ? 'bg-mochingo-rich-black text-mochingo-warm-oat' : 'border border-mochingo-rich-black/20'}`}>
+                        {t.label}
+                    </Link>
+                ))}
+            </nav>
+
             {/* ==========================================================
                 MAIN CONTENT
                 ========================================================== */}
+            {tab !== 'dashboard' ? (
+            <main className="w-full max-w-7xl mx-auto px-6 md:px-12 py-8 md:py-16">
+                {tab === 'analytics' ? <ProfileAnalytics /> : <MyQrCodes title="Your Smart QR codes" />}
+            </main>
+            ) : (
             <main className="w-full max-w-7xl mx-auto px-6 md:px-12 py-12 md:py-16 flex flex-col lg:flex-row gap-12 lg:gap-20">
                 
                 {/* Left Column (Sticky on desktop) */}
@@ -583,6 +577,7 @@ export default function ProfileDashboard() {
                     )}
                 </div>
             </main>
+            )}
 
             {/* ==========================================================
                 SCANNER FULLSCREEN

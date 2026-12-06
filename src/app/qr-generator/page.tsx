@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import BackButton from '@/components/site/BackButton';
 import SiteHeader from '@/components/site/SiteHeader';
 import SiteFooter from '@/components/site/SiteFooter';
 import { PageBackdrop } from '@/components/site/HeroBackground';
@@ -18,6 +19,7 @@ export default function QrGeneratorPage() {
             <main className="relative isolate -mt-16 overflow-x-clip md:-mt-20">
                 <PageBackdrop />
                 <div className="mx-auto max-w-[1400px] px-5 pb-20 pt-28 sm:px-8 sm:pb-28 sm:pt-36 lg:px-10">
+                    <BackButton fallback="/" className="mb-5" />
                     <div className="mg-fade-up mb-8 max-w-2xl sm:mb-10">
                         <h1
                             className="font-black leading-[1] tracking-tighter"

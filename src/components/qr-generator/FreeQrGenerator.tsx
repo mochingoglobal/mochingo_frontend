@@ -10,7 +10,7 @@ import MiniPreviewBar from './MiniPreviewBar';
 import QrPreviewCard from './QrPreviewCard';
 import useMediaQuery from './useMediaQuery';
 import QrTypeTabs, { type QrKind } from './QrTypeTabs';
-import SmartQrComingSoon from './SmartQrComingSoon';
+import SmartQrIntro from './SmartQrIntro';
 import StepNav from './StepNav';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import { friendlyError, httpStatus, recordFreeQrGeneration } from '@/lib/freeQrApi';
@@ -260,7 +260,7 @@ export default function FreeQrGenerator() {
 
             <div id="qr-kind-panel" role="tabpanel" aria-labelledby={kind === 'link' ? 'qr-kind-link' : 'qr-kind-smart'} className="mt-6 sm:mt-8">
                 {kind === 'smart' ? (
-                    <SmartQrComingSoon onBack={() => setKind('link')} />
+                    <SmartQrIntro onBack={() => setKind('link')} />
                 ) : (
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-6 lg:gap-y-6 xl:grid-cols-[230px_minmax(0,1fr)_410px]">
                         {/* Layout: phones = one column. 1024px+ = form and studio, then a sticky preview. 1280px+ = steps, form and studio, preview. */}

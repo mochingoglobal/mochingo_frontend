@@ -20,6 +20,8 @@ interface Props {
     generating: boolean;
     reliability: Reliability;
     onResetDesign: () => void;
+    /** Words before the encoded link under the code. */
+    encodedLabel?: string;
 }
 
 // Viewfinder corner marks around the stage: the one signature detail of this card.
@@ -28,7 +30,7 @@ const corner = 'pointer-events-none absolute h-6 w-6 border-mochingo-rich-black/
 const ghostButton =
     'inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-sm font-semibold text-mochingo-warm-oat/65 transition-colors hover:bg-white/10 hover:text-mochingo-warm-oat focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mochingo-warm-oat';
 
-export default function QrPreviewCard({ art, error, encoded, generating, reliability, onResetDesign }: Props) {
+export default function QrPreviewCard({ art, error, encoded, generating, reliability, onResetDesign, encodedLabel = 'Opens:' }: Props) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [expanded, setExpanded] = useState(false);
 
@@ -111,7 +113,7 @@ export default function QrPreviewCard({ art, error, encoded, generating, reliabi
 
             {encoded && showArt && (
                 <p className="mt-3 break-all text-center text-xs text-mochingo-warm-oat/55">
-                    <span className="font-semibold text-mochingo-warm-oat/80">Opens:</span> {encoded}
+                    <span className="font-semibold text-mochingo-warm-oat/80">{encodedLabel}</span> {encoded}
                 </p>
             )}
 

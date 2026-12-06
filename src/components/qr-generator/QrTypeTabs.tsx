@@ -5,8 +5,8 @@ import { Link2, Zap } from 'lucide-react';
 export type QrKind = 'link' | 'smart';
 
 /**
- * Link QR (available) / Smart QR (coming soon). Link QR is the default; Smart QR only shows a preview of
- * what is coming and does not generate anything yet.
+ * Link QR (free) / Smart QR. Link QR is the default; the Smart QR tab explains the paid product and links to
+ * its plans.
  */
 export default function QrTypeTabs({ value, onChange }: { value: QrKind; onChange: (v: QrKind) => void }) {
     const base =
@@ -50,9 +50,6 @@ export default function QrTypeTabs({ value, onChange }: { value: QrKind; onChang
                 <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-base font-black leading-tight sm:text-lg">Smart QR</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${value === 'smart' ? 'bg-mochingo-warm-oat/20' : 'bg-black/[0.07]'}`}>
-                            Coming soon
-                        </span>
                     </span>
                     <span className={`mt-0.5 hidden text-sm leading-snug sm:block ${value === 'smart' ? 'text-mochingo-warm-oat/70' : 'text-mochingo-rich-black/60'}`}>
                         Update your link anytime, track scans and more

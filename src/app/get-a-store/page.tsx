@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import BackButton from '@/components/site/BackButton';
 import { GoogleLogin } from '@react-oauth/google';
 import { Check, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
@@ -140,9 +141,12 @@ export default function GetAStorePage() {
         <main className="min-h-dvh bg-mochingo-rich-black text-mochingo-warm-oat">
             <div className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
                 <header className="flex items-center justify-between py-6">
-                    <Link href="/" className={cn('rounded-lg text-lg font-bold tracking-tight', focusRing)}>
-                        Mochingo
-                    </Link>
+                    <div className="flex items-center gap-3">
+                        <BackButton fallback="/" />
+                        <Link href="/" className={cn('rounded-lg text-lg font-bold tracking-tight', focusRing)}>
+                            Mochingo
+                        </Link>
+                    </div>
                     {signedIn && (
                         <Link href="/manage" className={cn('inline-flex h-10 items-center rounded-full border border-white/15 px-4 text-sm font-semibold hover:bg-white/[0.06]', focusRing)}>
                             Manage your store

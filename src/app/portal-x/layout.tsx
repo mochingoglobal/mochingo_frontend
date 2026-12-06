@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard, Contact, Store } from 'lucide-react';
+import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard, Contact, Store, Zap } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -43,6 +43,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     const navigation = [
         { name: 'QR Management', href: '/portal-x/qr-management', icon: QrCode },
+        // Smart QR pricing and sales: the API allows admins only.
+        ...(admin?.role === 'sales_staff' ? [] : [{ name: 'Smart QR', href: '/portal-x/smart-qr', icon: Zap }]),
         { name: 'Digital Cards', href: '/portal-x/cards',         icon: Contact },
         { name: 'ID Cards',      href: '/portal-x/id-cards',      icon: CreditCard },
         { name: 'Stores',        href: '/portal-x/stores',        icon: Store },
@@ -140,7 +142,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             {/* Main Content */}
             <main className="flex-1 flex flex-col min-w-0 h-[calc(100vh-65px)] md:h-screen">
-                <div className="flex-1 overflow-auto p-4 sm:p-6 md:p-8">
+                {/* `relative` makes this box the home of absolutely positioned children (such as screen-reader-only text).
+                    Without it they sit outside the scroll box and stretch the whole page, leaving blank space below. */}
+                <div className="relative flex-1 overflow-auto p-4 sm:p-6 md:p-8">
                     <div className="max-w-6xl mx-auto">
                         {children}
                     </div>
