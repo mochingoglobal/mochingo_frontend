@@ -27,6 +27,20 @@ const DEMOS: Record<string, Demo> = {
     },
 };
 
+DEMOS.paper = {
+    thumb: '/card-demo/paper/thumb.jpg',
+    card: { name: 'Riya Paul', role: 'Illustrator', mobile_number: '9876543210', email: 'hello@example.com', instagram: '@riya.paul' },
+    settings: {
+        theme: {},
+        images: { portrait: '/card-demo/paper/portrait.jpg', artwork_1: '/card-demo/paper/art-1.jpg', artwork_2: '/card-demo/paper/art-2.jpg', artwork_3: '/card-demo/paper/art-3.jpg' },
+        options: {},
+        links: [
+            { id: 'demop1', label: 'View portfolio', icon: 'link', kind: 'external', url: 'https://example.com', visible: true },
+            { id: 'demop2', label: 'Commission a piece', icon: 'link', kind: 'external', url: 'https://example.com', visible: true },
+        ],
+    },
+};
+
 const EMPTY: CardDesignData = { theme: {}, images: {}, options: {}, links: [] };
 
 /** A ready-made picture of the design to show in the list, when there is one. */

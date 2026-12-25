@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { Check, Lock, Maximize2, Pencil } from 'lucide-react';
 import type { PublicCardProfile } from '@/lib/publicCard';
+import { cardStudioApi } from '@/lib/cardStudioApi';
+import { photosOf, reusablePhotos } from '@/lib/photoReuse';
+import SwitchPhotosDialog, { type SwitchChoice } from './SwitchPhotosDialog';
 import { demoFor, thumbFor } from './templateDemos';
 import { FullScreenPreview, LiveThumb } from './PreviewPane';
 import { fmtDate, STATE_LABEL, templateState } from '../card-studio/templateStatus';
@@ -20,8 +23,30 @@ const badgeClass = (state: ReturnType<typeof templateState>) =>
 export default function TemplatePicker({ ed, onBuy, card, token }: { ed: CardEditorState; onBuy: (t: CatalogTemplate) => void; card: PublicCardProfile; token: string }) {
     const { draft, original, server, templates, selectedTemplate, canEdit } = ed;
     const [viewing, setViewing] = useState<CatalogTemplate | null>(null);
+    const [switching, setSwitching] = useState<CatalogTemplate | null>(null);
     if (!draft || !original || !server) return null;
     const demo = (key: string) => demoFor(key, card);
+    // Picking another template: if the one being left holds photos, ask what should happen to them first.
+    const pick = (t: CatalogTemplate) => {
+        if (t.key === draft.selected) return;
+        if (photosOf(draft.settings[draft.selected]).length > 0) setSwitching(t);
+        else ed.update((d) => { d.selected = t.key; });
+    };
+    const leaving = selectedTemplate;
+    const leavingSettings = leaving ? draft.settings[leaving.key] : undefined;
+    const fits = switching && leaving ? reusablePhotos(leavingSettings, leaving, switching, draft.settings[switching.key]) : {};
+    const choose = async (c: SwitchChoice) => {
+        if (!switching || !leaving) return;
+        if (c === 'delete') {
+            await cardStudioApi.discardPhotos(token, leaving.key, photosOf(leavingSettings));
+            ed.forgetPhotos(leaving.key);
+        }
+        ed.update((d) => {
+            if (c === 'use') for (const [slot, url] of Object.entries(fits)) d.settings[switching.key].images[slot] = url;
+            d.selected = switching.key;
+        });
+        setSwitching(null);
+    };
     const live = server.template_key;
     const sel = selectedTemplate;
     const state = sel ? templateState(sel) : null;
@@ -35,7 +60,7 @@ export default function TemplatePicker({ ed, onBuy, card, token }: { ed: CardEdi
                         const isSel = draft.selected === t.key;
                         return (
                             <div key={t.key} className="relative">
-                            <div role="radio" tabIndex={0} aria-checked={isSel} aria-label={`${t.name} template`} onClick={() => ed.update((d) => { d.selected = t.key; })} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ed.update((d) => { d.selected = t.key; }); } }} className={`w-full text-left rounded-2xl border p-2.5 bg-white transition cursor-pointer ${isSel ? 'border-[#5B2FD0] ring-2 ring-[#5B2FD0]/25' : 'border-[#E5E0F2] hover:border-[#B9A8EC]'}`}>
+                            <div role="radio" tabIndex={0} aria-checked={isSel} aria-label={`${t.name} template`} onClick={() => pick(t)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(t); } }} className={`w-full text-left rounded-2xl border p-2.5 bg-white transition cursor-pointer ${isSel ? 'border-[#5B2FD0] ring-2 ring-[#5B2FD0]/25' : 'border-[#E5E0F2] hover:border-[#B9A8EC]'}`}>
                                 <div className="relative">{thumbFor(t.key) ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={thumbFor(t.key)} alt={`${t.name} template`} className="w-full aspect-[3/4] object-cover object-top rounded-xl border border-[#E5DFD4]" />
@@ -56,6 +81,7 @@ export default function TemplatePicker({ ed, onBuy, card, token }: { ed: CardEdi
                     })}
                 </div>
             </Section>
+            {switching && leaving && <SwitchPhotosDialog from={leaving.name} to={switching.name} photos={photosOf(leavingSettings)} usable={Object.keys(fits).length} deleteBlocked={server.template_key === leaving.key} onChoose={choose} onCancel={() => setSwitching(null)} />}
             {viewing && <FullScreenPreview card={demo(viewing.key).card} template={viewing} settings={demo(viewing.key).settings} token={token} onClose={() => setViewing(null)} />}
 
             {sel && state && (

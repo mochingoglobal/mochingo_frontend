@@ -74,6 +74,8 @@ export const cardStudioApi = {
     getDesign: (token: string) => authed<OwnerDesign>('get', `/card/${token}/design`),
     saveDesign: (token: string, body: DesignSave) => authed<OwnerDesign>('put', `/card/${token}/design`, body),
     /** Uploads one photo and returns its address. It is attached to the card only when the design is saved. */
+    /** Deletes a template's photos for good (card and image storage). Refused for the template that is live. */
+    discardPhotos: (token: string, templateKey: string, urls: string[]) => authed<{ removed: number; deleted_files: number }>('post', `/card/${token}/discard-photos`, { template_key: templateKey, urls }),
     uploadImage: async (token: string, slot: string, templateKey: string, file: Blob) => {
         const form = new FormData();
         form.append('slot', slot);

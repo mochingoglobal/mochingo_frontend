@@ -186,11 +186,24 @@ export function useCardEditor(token: string) {
         }
     }, [original, draft, server, selectionDirty, dirtyTemplates, profileDirty, token, byKey, load, selectedTemplate]);
 
+    /** Forgets a template's photos in both the saved copy and the draft (after they were deleted on the server), keeping every other unsaved change. */
+    const forgetPhotos = useCallback((key: string) => {
+        const strip = (snap: Snapshot | null) => {
+            if (!snap?.settings[key]) return snap;
+            const next = structuredClone(snap);
+            next.settings[key].images = {};
+            next.settings[key].links = next.settings[key].links.map((l) => { const c = { ...l }; delete c.image; return c; });
+            return next;
+        };
+        setOriginal(strip);
+        setDraft(strip);
+    }, []);
+
     const reset = useCallback(() => original && setDraft(structuredClone(original)), [original]);
 
     return {
         loading, loadError, reload: load, refreshCatalog, catalog, server, original, draft, update, templates, byKey, selectedTemplate, usable, canEdit,
-        dirty, profileDirty, dirtyTemplates, selectionDirty, needsPublishConfirm, problems, saving, save, reset,
+        dirty, profileDirty, dirtyTemplates, selectionDirty, needsPublishConfirm, problems, saving, save, reset, forgetPhotos,
         selectedSettings: draft && selectedTemplate ? draft.settings[selectedTemplate.key] ?? emptyDesign() : emptyDesign(),
     };
 }

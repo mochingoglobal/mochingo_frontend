@@ -255,40 +255,72 @@ function Grant({ templates, onClose, onDone }: { templates: AdminTemplate[]; onC
         onSuccess: onDone,
         onError: (e) => setMsg(cardApiError(e)),
     });
+    // What is still missing, in plain words. Shown next to each field once Grant access has been pressed.
+    const [tried, setTried] = useState(false);
+    const problems: Record<string, string> = {};
+    if (!user) problems.user = q.trim() ? 'Tap the customer in the list below to select them. Typing the email is not enough.' : 'Search and select the customer.';
+    if (!template) problems.template = 'Choose which template to give.';
+    if (kind === 'manual_payment' && !(Number(amount) >= 0 && amount.trim() !== '')) problems.amount = 'Enter the amount received (0 if none).';
+    if (mode === 'days' && !(Number(days) >= 1)) problems.days = 'Enter how many days (1 or more).';
+    if (mode === 'date' && !expires) problems.expires = 'Choose the date the access ends.';
+    const missing = Object.values(problems);
+    const err = (k: string) => (tried && problems[k] ? <p className="text-xs text-red-300 mt-1" role="alert">{problems[k]}</p> : null);
+    const bad = (k: string) => (tried && problems[k] ? ' !border-red-400' : '');
+    const label = 'block text-xs font-semibold text-slate-300 mb-1';
+    const submit = () => { setTried(true); setMsg(''); if (!missing.length) go.mutate(); };
     return (
         <Modal title="Grant template access" onClose={onClose}>
-            {user ? (
-                <div className="text-sm flex justify-between"><span>{user.label}</span><button className="text-xs text-violet-300" onClick={() => setUser(null)}>Change</button></div>
-            ) : (
-                <div>
-                    <input className={input} placeholder="Search the customer by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
-                    {found?.map((u) => <button key={u.id ?? u._id} className="block w-full text-left text-sm p-2 hover:bg-slate-800 rounded" onClick={() => setUser({ id: (u.id ?? u._id)!, label: `${u.name} (${u.email})` })}>{u.name} <span className="text-slate-500">{u.email}</span></button>)}
-                </div>
-            )}
-            <select className={input} value={template} onChange={(e) => setTemplate(e.target.value)}>
-                <option value="">Choose a template</option>
-                {templates.filter((t) => t.tier === 'premium').map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
-            </select>
-            <select className={input} value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="admin_grant">Grant (no payment)</option>
-                <option value="complimentary">Complimentary</option>
-                <option value="manual_payment">Manual payment received</option>
-            </select>
+            <div>
+                <span className={label}>Customer <span className="text-red-300">*</span></span>
+                {user ? (
+                    <div className="text-sm flex justify-between rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2"><span>Selected: {user.label}</span><button className="text-xs text-violet-300" onClick={() => setUser(null)}>Change</button></div>
+                ) : (
+                    <div>
+                        <input className={`${input}${bad('user')}`} placeholder="Search the customer by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+                        {found?.map((u) => <button key={u.id ?? u._id} className="block w-full text-left text-sm p-2 mt-1 rounded border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20" onClick={() => setUser({ id: (u.id ?? u._id)!, label: `${u.name} (${u.email})` })}>{u.name} <span className="text-slate-400">{u.email}</span> <span className="text-violet-300 text-xs">· tap to select</span></button>)}
+                        {q.trim().length >= 2 && found && found.length === 0 && <p className="text-xs text-slate-400 mt-1">No customer found with that name or email.</p>}
+                    </div>
+                )}
+                {err('user')}
+            </div>
+            <div>
+                <span className={label}>Template <span className="text-red-300">*</span></span>
+                <select className={`${input}${bad('template')}`} value={template} onChange={(e) => setTemplate(e.target.value)}>
+                    <option value="">Choose a template</option>
+                    {templates.filter((t) => t.tier === 'premium').map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+                </select>
+                {err('template')}
+            </div>
+            <div>
+                <span className={label}>Type of access</span>
+                <select className={input} value={kind} onChange={(e) => setKind(e.target.value)}>
+                    <option value="admin_grant">Grant (no payment)</option>
+                    <option value="complimentary">Complimentary</option>
+                    <option value="manual_payment">Manual payment received</option>
+                </select>
+            </div>
             {kind === 'manual_payment' && (
                 <div className="grid grid-cols-3 gap-2">
-                    <input className={input} type="number" min={0} placeholder="Amount ₹" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                    <select className={input} value={payMode} onChange={(e) => setPayMode(e.target.value)}>{['cash', 'upi', 'bank_transfer', 'card', 'cheque', 'other'].map((m) => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select>
-                    <input className={input} placeholder="Reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+                    <label className="block"><span className={label}>Amount (₹) <span className="text-red-300">*</span></span><input className={`${input}${bad('amount')}`} type="number" min={0} placeholder="e.g. 999" value={amount} onChange={(e) => setAmount(e.target.value)} />{err('amount')}</label>
+                    <label className="block"><span className={label}>Paid by</span><select className={input} value={payMode} onChange={(e) => setPayMode(e.target.value)}>{['cash', 'upi', 'bank_transfer', 'card', 'cheque', 'other'].map((m) => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select></label>
+                    <label className="block"><span className={label}>Reference (optional)</span><input className={input} placeholder="Receipt or UPI id" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
                 </div>
             )}
-            <div className="flex gap-2 items-center">
-                <select className={`${input} w-40`} value={mode} onChange={(e) => setMode(e.target.value as 'days' | 'date')}><option value="days">For a number of days</option><option value="date">Until a date</option></select>
-                {mode === 'days' ? <input className={input} type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} /> : <input className={input} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />}
+            <div>
+                <span className={label}>How long it lasts <span className="text-red-300">*</span></span>
+                <div className="flex gap-2 items-start">
+                    <select className={`${input} w-44`} value={mode} onChange={(e) => setMode(e.target.value as 'days' | 'date')}><option value="days">For a number of days</option><option value="date">Until a date</option></select>
+                    <div className="flex-1">
+                        {mode === 'days' ? <input className={`${input}${bad('days')}`} type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} /> : <input className={`${input}${bad('expires')}`} type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />}
+                        {err('days')}{err('expires')}
+                    </div>
+                </div>
             </div>
-            <label className="text-xs text-slate-400 block">Start date (optional, leave empty to start now)<input className={input} type="date" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
-            <input className={input} placeholder="Reason (kept in the audit trail)" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <label className="text-xs font-semibold text-slate-300 block">Start date (optional, leave empty to start now)<input className={`${input} mt-1 font-normal`} type="date" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
+            <label className="block"><span className={label}>Reason (optional, kept in the audit trail)</span><input className={input} placeholder="Why is this access being given?" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+            {tried && missing.length > 0 && <div className="text-sm text-red-200 bg-red-500/10 border border-red-500/40 rounded-lg px-3 py-2" role="alert"><p className="font-semibold">Please fix {missing.length === 1 ? 'this' : 'these'} first:</p><ul className="list-disc pl-5">{missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
             {msg && <p className="text-sm text-red-300">{msg}</p>}
-            <button className={`${btn} bg-violet-600 border-violet-500 w-full py-2`} disabled={!user || !template || go.isPending} onClick={() => go.mutate()}>{go.isPending ? 'Saving…' : 'Grant access'}</button>
+            <button className={`${btn} bg-violet-600 border-violet-500 w-full py-2`} disabled={go.isPending} onClick={submit}>{go.isPending ? 'Saving…' : 'Grant access'}</button>
         </Modal>
     );
 }
