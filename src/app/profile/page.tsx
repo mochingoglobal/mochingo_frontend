@@ -14,6 +14,8 @@ import QRScanner from '@/components/QRScanner';
 import MyStores from '@/components/store/MyStores';
 import ProfileAnalytics from '@/components/smart-qr/ProfileAnalytics';
 import MyQrCodes from '@/components/smart-qr/MyQrCodes';
+import MyDigitalCards from '@/components/card-studio/MyDigitalCards';
+import TemplateSubscriptions from '@/components/card-studio/TemplateSubscriptions';
 import UserLoginButton from '@/components/UserLoginButton';
 import { IconWhatsApp, IconGoogle, IconInstagram } from '@/components/BrandIcons';
 
@@ -360,6 +362,9 @@ function ProfileDashboard() {
                         </p>
                     </div>
 
+                    {/* Premium card templates: status, expiry and renewal */}
+                    <TemplateSubscriptions />
+
                     {/* Scan Action */}
                     <div className="bg-[#F2EDE7] border rounded-2xl p-6" style={{ borderColor: '#D8D1C8' }}>
                         <div className="flex items-start gap-4 mb-5">
@@ -389,6 +394,8 @@ function ProfileDashboard() {
                 <div className="flex-1 min-w-0">
                     
                     <MyStores />
+
+                    <MyDigitalCards />
 
                     {/* Header Row */}
                     <div className="flex items-center justify-between mb-6">

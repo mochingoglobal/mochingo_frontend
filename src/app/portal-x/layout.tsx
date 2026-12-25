@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard, Contact, Store, Zap } from 'lucide-react';
+import { QrCode, LogOut, Loader2, LayoutDashboard, Users, Briefcase, Activity, Database, CreditCard, Contact, Store, Zap, Palette } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +45,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { name: 'QR Management', href: '/portal-x/qr-management', icon: QrCode },
         // Smart QR pricing and sales: the API allows admins only.
         ...(admin?.role === 'sales_staff' ? [] : [{ name: 'Smart QR', href: '/portal-x/smart-qr', icon: Zap }]),
-        { name: 'Digital Cards', href: '/portal-x/cards',         icon: Contact },
+        // Digital card admin now requires an admin role on the API, so sales staff do not see it.
+        ...(admin?.role === 'sales_staff' ? [] : [{ name: 'Digital Cards', href: '/portal-x/cards', icon: Contact }]),
+        // Template prices, subscriptions and manual access: the API allows admins only.
+        ...(admin?.role === 'sales_staff' ? [] : [{ name: 'Card Templates', href: '/portal-x/card-templates', icon: Palette }]),
         { name: 'ID Cards',      href: '/portal-x/id-cards',      icon: CreditCard },
         { name: 'Stores',        href: '/portal-x/stores',        icon: Store },
         { name: 'Customer Data', href: '/portal-x/data-entry',    icon: Database },

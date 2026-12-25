@@ -25,6 +25,10 @@ import {
 import { IconInstagram } from '@/components/BrandIcons';
 import { useConsumerAuthStore } from '@/store/consumerAuthStore';
 import api from '@/lib/api';
+import TemplateGallery from '@/components/card-studio/TemplateGallery';
+import ClassicColourPicker, { isValidAccent } from '@/components/card-studio/ClassicColourPicker';
+import { cardStudioApi, cardApiError } from '@/lib/cardStudioApi';
+import CardEditor from '@/components/card-editor/CardEditor';
 
 // Compress image client-side to JPEG ≤ 800px, ~75% quality (keeps payload well under 500KB)
 const compressImageToBlob = (file: File, maxPx = 800, quality = 0.75): Promise<Blob> =>
@@ -68,8 +72,22 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
     const [isEditing, setIsEditing] = useState(false);
     const [apiError, setApiError] = useState<string | null>(null);
 
+    // Signed in and already the owner of this card: the full card editor takes over. 'unknown' while checking.
+    const [ownerCard, setOwnerCard] = useState<'unknown' | 'yes' | 'no'>('unknown');
+    useEffect(() => {
+        if (!token || !isAuthenticated || !_hasHydrated) return;
+        let cancelled = false;
+        cardStudioApi.getDesign(token).then(() => !cancelled && setOwnerCard('yes')).catch(() => !cancelled && setOwnerCard('no'));
+        return () => { cancelled = true; };
+    }, [token, isAuthenticated, _hasHydrated]);
+
     // Mobile preview drawer toggle
     const [showMobilePreview, setShowMobilePreview] = useState(false);
+
+    // Classic template accent colour ('' = default). Other templates have their own colours later.
+    const [accent, setAccent] = useState('');
+    const [savedAccent, setSavedAccent] = useState('');
+    const [isClassic, setIsClassic] = useState(true);
 
     // Form fields (all optional!)
     const [name, setName] = useState('');
@@ -107,6 +125,9 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
                 if (data?.profile) {
                     const p = data.profile;
                     setIsEditing(true);
+                    setIsClassic((data.template_key ?? 'classic') === 'classic');
+                    setAccent(data.design?.theme?.accent ?? '');
+                    setSavedAccent(data.design?.theme?.accent ?? '');
                     if (p.name) setName(p.name);
                     if (p.role) setRole(p.role);
                     if (p.mobile_number) setMobileNumber(p.mobile_number);
@@ -127,6 +148,11 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
     }, [token]);
 
     const handleGoogleSuccess = async (credentialResponse: any) => {
+        if (!isValidAccent(accent)) {
+            setApiError('Use a card colour like #5B2FD0, or choose a preset.');
+            return;
+        }
+
         setIsLoading(true);
         setApiError(null);
         try {
@@ -235,6 +261,17 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
                 },
             });
 
+            // The colour is saved on its own, after the card itself, through the design endpoint.
+            if (isClassic && accent !== savedAccent) {
+                try {
+                    await cardStudioApi.saveDesign(token, { theme: { accent } });
+                    setSavedAccent(accent);
+                } catch (colourErr) {
+                    setApiError(`Your card was saved, but the colour was not: ${cardApiError(colourErr)}`);
+                    return;
+                }
+            }
+
             setSuccess(true);
         } catch (err: any) {
             setApiError(err.response?.data?.message || 'Failed to save digital card profile');
@@ -312,6 +349,13 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
                         </button>
 
                         <button
+                            onClick={() => { setSuccess(false); setOwnerCard('yes'); }}
+                            className="w-full h-12 bg-[#5B2FD0] hover:bg-[#4B22B5] text-white rounded-2xl font-bold text-sm transition-colors"
+                        >
+                            Customise Template and Colours
+                        </button>
+
+                        <button
                             onClick={() => router.push('/profile')}
                             className="w-full h-12 bg-transparent hover:bg-black/5 text-[#111111] border border-[#D8D0C5] rounded-2xl font-bold text-sm transition-colors"
                         >
@@ -372,6 +416,13 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
         );
     }
 
+    if (ownerCard === 'unknown') {
+        return (
+            <div className="min-h-screen bg-[#F1F0F8] flex items-center justify-center"><Loader2 size={30} className="animate-spin text-[#5B2FD0]" aria-label="Loading your card" /></div>
+        );
+    }
+    if (ownerCard === 'yes') return <CardEditor token={token} />;
+
     // ── MAIN FORM & LIVE PREVIEW ──────────────────────────────────────────────
     return (
         <div className="min-h-screen bg-[#FAF6F0] text-[#111111] font-sans selection:bg-[#111111] selection:text-[#FAF6F0] p-4 sm:p-8 lg:p-12 flex justify-center items-start">
@@ -409,6 +460,12 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
                             Fill in whatever information you want to share. All fields are completely optional!
                         </p>
                     </div>
+
+                    {isEditing && token && (
+                        <div className="mb-6">
+                            <TemplateGallery cardToken={token} />
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                         
@@ -577,6 +634,13 @@ export default function CardSetupWizard({ token }: CardSetupWizardProps) {
                                 />
                             </div>
                         </div>
+
+                        {isClassic && (
+                            <div>
+                                <label className="block text-[12px] font-bold uppercase tracking-wider text-[#8E877F] mb-2">Card colour</label>
+                                <ClassicColourPicker value={accent} onChange={setAccent} />
+                            </div>
+                        )}
 
                         {/* Error Message */}
                         {apiError && (
