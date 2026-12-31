@@ -8,7 +8,7 @@ import { PAGE_BUTTON_KEYS } from './PageButtonSettings';
 import type { CardEditorState } from './useCardEditor';
 
 /** One template-specific setting, drawn from its definition in the registry (so a new template needs no new editor code). */
-function OptionControl({ field, value, onChange }: { field: OptionField; value: unknown; onChange: (v: unknown) => void }) {
+export function OptionControl({ field, value, onChange }: { field: OptionField; value: unknown; onChange: (v: unknown) => void }) {
     const id = `opt-${field.key}`;
     switch (field.type) {
         case 'text':
@@ -82,9 +82,9 @@ export default function CustomiseSection({ ed, token, part = 'all' }: { ed: Card
                     ))}
                 </Section>
             )}
-            {part !== 'photos' && t.option_fields.some((f) => !PAGE_BUTTON_KEYS.includes(f.key)) && (
+            {part !== 'photos' && t.option_fields.some((f) => f.type !== 'stats' && !PAGE_BUTTON_KEYS.includes(f.key)) && (
                 <Section title={`${t.name} settings`}>
-                    {t.option_fields.filter((f) => !PAGE_BUTTON_KEYS.includes(f.key)).map((f) => (
+                    {t.option_fields.filter((f) => f.type !== 'stats' && !PAGE_BUTTON_KEYS.includes(f.key)).map((f) => (
                         <OptionControl key={f.key} field={f} value={s.options[f.key]} onChange={(v) => ed.update((d) => { if (v === '' || v === undefined) delete d.settings[t.key].options[f.key]; else d.settings[t.key].options[f.key] = v; })} />
                     ))}
                 </Section>

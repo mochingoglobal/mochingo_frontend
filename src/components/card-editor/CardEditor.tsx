@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, CheckCircle2, Eye, ImageIcon, LayoutTemplate, Layers, Link2, Loader2, Palette, User, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, Hash, ImageIcon, LayoutTemplate, Layers, Link2, Loader2, Palette, User, X } from 'lucide-react';
 import type { PublicCardProfile } from '@/lib/publicCard';
 import type { CatalogTemplate } from '@/types/card-studio.types';
 import PurchaseDialog from '../card-studio/PurchaseDialog';
@@ -13,6 +13,7 @@ import LinksSection from './LinksSection';
 import { blankLink } from '@/lib/cardLinks';
 import PreviewPane, { type PreviewPage } from './PreviewPane';
 import ShowcaseSection from './ShowcaseSection';
+import StatsSection from './StatsSection';
 import { useShowcase } from './useShowcase';
 import { ContactSection, ProfileSection } from './ProfileSection';
 import PageButtonSettings from './PageButtonSettings';
@@ -21,7 +22,7 @@ import TemplatePicker from './TemplatePicker';
 import { useCardEditor } from './useCardEditor';
 import StepHub, { type Step } from './StepHub';
 
-type Tab = 'hub' | 'template' | 'details' | 'photos' | 'style' | 'showcase' | 'links';
+type Tab = 'hub' | 'template' | 'details' | 'photos' | 'style' | 'showcase' | 'links' | 'stats';
 
 /**
  * The customer's card editor. On a wide screen the controls sit beside a live preview; on a phone the preview opens
@@ -74,6 +75,12 @@ export default function CardEditor({ token }: { token: string }) {
             list.push({ key: 'photos', icon: ImageIcon, title: 'More photos', summary: `${added} of ${extra.length} added`, attention: added === 0 });
         }
         if (t.theme_keys.length || t.option_fields.length) list.push({ key: 'style', icon: Palette, title: 'Colours and style', summary: t.option_fields.length ? `Colours and ${t.name} settings` : 'Choose your colours' });
+        const statsField = t.option_fields.find((f) => f.type === 'stats');
+        if (statsField) {
+            const raw = settings.options[statsField.key];
+            const n = Array.isArray(raw) ? raw.length : 0;
+            list.push({ key: 'stats', icon: Hash, title: 'Your numbers', summary: n ? `${n} ${n === 1 ? 'number' : 'numbers'} shown` : 'Add e.g. 48K Followers', attention: n === 0 });
+        }
         if (t.capabilities.includes('custom_links')) {
             const n = settings.links.length;
             list.push({ key: 'links', icon: Link2, title: t.link_images ? 'Photo buttons' : 'Buttons and links', summary: n ? `${n} ${n === 1 ? 'button' : 'buttons'}` : 'None yet' });
@@ -123,6 +130,7 @@ export default function CardEditor({ token }: { token: string }) {
             {activeTab === 'details' && <><ProfileSection ed={ed} token={token} /><ContactSection ed={ed} /></>}
             {activeTab === 'photos' && (ed.canEdit ? <CustomiseSection ed={ed} token={token} part="photos" /> : <LockedNote name={t.name} />)}
             {activeTab === 'style' && (ed.canEdit ? <><AppearanceSection ed={ed} /><CustomiseSection ed={ed} token={token} part="settings" /><ResetLook ed={ed} /></> : <LockedNote name={t.name} />)}
+            {activeTab === 'stats' && (ed.canEdit ? <StatsSection ed={ed} /> : <LockedNote name={t.name} />)}
             {activeTab === 'showcase' && t.showcase && (ed.canEdit
                 ? <><ShowcaseSection state={showcase} token={token} templateKey={t.key} label={t.showcase.label} detailLabel={t.showcase.detail_label} defaultCta={t.showcase.default_cta} onPreview={() => { setPreviewPage('showcase'); setShowPreview(true); }} linkState={showcaseLinkState} onAddLink={addShowcaseLink} buttons={templateLinks.filter((l) => l.kind === 'showcase').map((l) => ({ id: l.id, label: l.label }))} /><PageButtonSettings ed={ed} /></>
                 : <LockedNote name={t.name} />)}

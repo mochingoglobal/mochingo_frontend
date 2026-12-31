@@ -2,7 +2,7 @@
 
 import type { ImageSlot, OptionField } from './card-design.types';
 
-export type TemplateKey = 'classic' | 'breeze' | 'olive' | 'nocturne' | 'atlas' | 'pulse' | 'muse' | 'paper';
+export type TemplateKey = 'classic' | 'olive' | 'muse' | 'paper';
 export type SubscriptionStatus = 'active' | 'scheduled' | 'expired' | 'revoked';
 export type UnavailableReason =
     | 'subscription_expired'

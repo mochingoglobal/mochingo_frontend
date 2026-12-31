@@ -1,11 +1,7 @@
-import AtlasRenderer from './AtlasRenderer';
-import BreezeRenderer from './BreezeRenderer';
 import ClassicRenderer from './ClassicRenderer';
 import MuseRenderer from './MuseRenderer';
-import NocturneRenderer from './NocturneRenderer';
 import OliveRenderer from './OliveRenderer';
 import PaperRenderer from './PaperRenderer';
-import PulseRenderer from './PulseRenderer';
 import type { ProfileRenderer } from './types';
 
 /**
@@ -15,11 +11,7 @@ import type { ProfileRenderer } from './types';
  */
 export const PREVIEW_RENDERERS: Record<string, ProfileRenderer> = {
     classic: ClassicRenderer,
-    breeze: BreezeRenderer,
     olive: OliveRenderer,
-    nocturne: NocturneRenderer,
-    atlas: AtlasRenderer,
-    pulse: PulseRenderer,
     muse: MuseRenderer,
     paper: PaperRenderer,
 };
